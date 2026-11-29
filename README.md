@@ -1,5 +1,10 @@
 # flora
 
+> **Built for [MilkMind](https://produckcity.com/en/products/milkmind)** — the flowers in MilkMind's editor margins and mind maps grow with flora.
+> [MilkMind](https://produckcity.com/ko/products/milkmind)의 에디터 여백 꽃과 마인드맵 꽃이 flora로 자랍니다.
+
+![빈 공간에서 꽃 문양이 자라는 모습 — morris · najeon · delft](docs/images/growth.gif)
+
 주어진 공간에 맞춰 꽃 문양을 키우는 TypeScript 라이브러리입니다. 런타임 의존성은 없습니다.
 Wong, Zongker, Salesin의 *Computer-Generated Floral Ornament* (SIGGRAPH 1998)를 기준으로 삼았습니다.
 
@@ -106,6 +111,7 @@ npm test            # Node 내장 테스트 러너
 npm run typecheck
 npm run build       # dist/
 npm run demo        # demo/out/index.html 플레이그라운드
+npm run gif         # docs/images/growth.gif (Chrome·ffmpeg 필요)
 ```
 
 Node 22.6 이상이 필요합니다.
