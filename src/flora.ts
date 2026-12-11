@@ -14,6 +14,11 @@ import type { Seed as SeedValue } from './core/rng.ts';
 import { grow } from './grow/engine.ts';
 import type { Element, Planted } from './grow/engine.ts';
 import { botanyKit } from './grow/kit.ts';
+import type { Kit } from './grow/kit.ts';
+import { travelKit } from './kits/travel.ts';
+
+export const KIT_NAMES = ['botany', 'travel'] as const;
+export type KitName = (typeof KIT_NAMES)[number];
 import { rect } from './grow/region.ts';
 import type { Box, Region } from './grow/region.ts';
 import { MATERIAL_NAMES, resolveMaterial } from './material/materials.ts';
@@ -46,6 +51,11 @@ export interface FloraOptions {
    * Leaves, sprays and buds grow around it, keeping clear of `exclude`. The composition is ignored.
    */
   plant?: Planted;
+  /**
+   * What grows. 'botany' (the default) grows flowers; 'travel' grows dashed routes and planes.
+   * A Kit object grows your own motifs. `flowers` and `sprays` apply to botany only.
+   */
+  kit?: KitName | Kit;
   /** Flowers to use. 'invent' crosses catalogue species into new ones for this seed. */
   flowers?: readonly FlowerRef[] | 'invent';
   sprays?: readonly SprayKind[];
@@ -125,22 +135,13 @@ export function flora(input: FloraOptions): Art {
   const unit = o.bloomSize ?? baseUnit * (layout.scale ?? 1);
   const detail = o.detail ?? (layout.emblem ? clamp(Math.min(width, height) / 160, 0.1, 1) : clamp(unit / 80, 0.25, 1));
 
-  let flowers: readonly FlowerRef[];
-  if (o.flowers === 'invent') {
-    const r = rng.fork('species');
-    const made: Species[] = [];
-    for (let i = 0; i < 4; i++) made.push(inventSpecies(r.fork(i)));
-    flowers = made;
-  } else if (o.flowers?.length) {
-    flowers = o.flowers;
-  } else {
-    const r = rng.fork('species');
-    flowers = [0, 1, 2, 3].map(() => r.pick(SPECIES_NAMES));
-  }
+  const kitRef = o.kit ?? 'botany';
+  if (typeof kitRef === 'string' && !(KIT_NAMES as readonly string[]).includes(kitRef)) throw new Error(`flora: unknown kit "${kitRef}". Known: ${KIT_NAMES.join(', ')} or a Kit object`);
+  const kitContext = { variants: palette.blooms.length, detail };
+  const kit: Kit = typeof kitRef === 'object' ? kitRef : kitRef === 'travel' ? travelKit(kitContext) : botanyKit(chooseFlowers(o, rng), o.sprays ?? SPRAY_NAMES.slice(0, 4), kitContext);
 
   const keep = o.exclude ?? [];
   const forbid = keep.length ? (x: number, y: number): boolean => keep.some((b) => x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height) : undefined;
-  const kit = botanyKit(flowers, o.sprays ?? SPRAY_NAMES.filter(() => true).slice(0, 4), { variants: palette.blooms.length, detail });
   const growth = grow({
     region,
     seeds: layout.seeds,
@@ -160,8 +161,10 @@ export function flora(input: FloraOptions): Art {
 
   // Copies: symmetry repeats the elements, and wrapped layouts repeat across seams.
   const copies = expand(growth.elements, layout, width, height);
-  const painter = (part: Part, id: string): DrawOp[] =>
-    material.paint(part, { rng: rng.fork(`paint${id}`), inks: ink, detail, surface: surface.base });
+  const painter = (part: Part, id: string): DrawOp[] => {
+    const ops = material.paint(part, { rng: rng.fork(`paint${id}`), inks: ink, detail, surface: surface.base });
+    return part.sharp ? unsmoothed(ops, part.outline.length) : ops;
+  };
   interface Painted {
     e: Element;
     copy: number;
@@ -178,7 +181,10 @@ export function flora(input: FloraOptions): Art {
   const background = surface.background;
   const scene: Scene = { width, height, background, ops };
   // Ids must differ between ornaments inlined on one page, even with the same seed.
-  const idPrefix = `fl${hashString(JSON.stringify([seed, o.style, composition, material.name, palette, surface.name, width, height, o.density, o.flowers, o.exclude, o.thickness, unit, detail])).toString(36)}-`;
+  const idKey: unknown[] = [seed, o.style, composition, material.name, palette, surface.name, width, height, o.density, o.flowers, o.exclude, o.thickness, unit, detail];
+  // Only a non-default kit joins the key, so existing ids stay as they were.
+  if (kit.name !== 'botany') idKey.push(kit.name);
+  const idPrefix = `fl${hashString(JSON.stringify(idKey)).toString(36)}-`;
   const lastBorn = Math.max(1, ...growth.elements.map((e) => e.born));
 
   const art: Art = {
@@ -203,6 +209,11 @@ export function flora(input: FloraOptions): Art {
         if (t <= 0) continue;
         if (t >= 1) {
           out.push(...it.ops);
+        } else if (it.e.type === 'stem' && it.e.line && it.e.widths && !it.e.parts.every((part) => part.rib && part.widths)) {
+          // A kit stem without its own rib (a dashed route): the kit redraws it along the grown part of its line.
+          const [w0, w1] = it.e.widths;
+          const grown = kit.stem(prefix(it.e.line, t), w0, w1);
+          out.push(...grown.flatMap((part, i) => painter(part, `${it.e.id}.${it.copy}.${i}`)));
         } else if (it.e.type === 'stem') {
           out.push(...it.e.parts.flatMap((part, i) => painter(growingStem(part, t), `${it.e.id}.${it.copy}.${i}`)));
         } else {
@@ -213,6 +224,27 @@ export function flora(input: FloraOptions): Art {
     },
   };
   return art;
+}
+
+/** Materials draw outlines as smooth curves; for a sharp part, its outline and copies of it stay straight. */
+function unsmoothed(ops: readonly DrawOp[], n: number): DrawOp[] {
+  return ops.map((o) =>
+    o.op === 'group'
+      ? { ...o, ops: unsmoothed(o.ops, n), clip: o.clip?.map((s) => (s.pts.length === n ? { ...s, smooth: false } : s)) }
+      : { ...o, subs: o.subs.map((s) => (s.pts.length === n ? { ...s, smooth: false } : s)) },
+  );
+}
+
+function chooseFlowers(o: FloraOptions, rng: Rng): readonly FlowerRef[] {
+  if (o.flowers === 'invent') {
+    const r = rng.fork('species');
+    const made: Species[] = [];
+    for (let i = 0; i < 4; i++) made.push(inventSpecies(r.fork(i)));
+    return made;
+  }
+  if (o.flowers?.length) return o.flowers;
+  const r = rng.fork('species');
+  return [0, 1, 2, 3].map(() => r.pick(SPECIES_NAMES));
 }
 
 function growingStem(p: Part, t: number): Part {

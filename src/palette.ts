@@ -25,6 +25,8 @@ export const PALETTES = {
   jade: { blooms: ['#0f766e', '#14b8a6', '#2dd4bf'], leaf: '#065f46', stem: '#064e3b', heart: '#ca8a04', gold: '#d4af37' },
   riso: { blooms: ['#ff48b0', '#f15060', '#0078bf', '#ffb511'], leaf: '#00a95c', stem: '#0078bf', heart: '#ffb511', gold: '#ffb511' },
   mono: { blooms: ['#1f2937', '#374151', '#6b7280'], leaf: '#111827', stem: '#111827', heart: '#111827', gold: '#4b5563' },
+  /** Theme 14 Boarding Pass: airline blue and navy, stamp orange, tropical teal, boarding-strip yellow. */
+  boarding: { blooms: ['#0B5EBF', '#12305C', '#B8400E'], leaf: '#0B6E63', stem: '#586273', heart: '#F2B705', gold: '#F2B705' },
 } as const satisfies Record<string, Palette>;
 
 export type PaletteName = keyof typeof PALETTES;

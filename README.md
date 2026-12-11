@@ -8,7 +8,8 @@ Wong, Zongker, Salesin의 *Computer-Generated Floral Ornament* (SIGGRAPH 1998)�
 - **꽃 22종**: 하나의 3D 꽃잎 모델을 매개변수만 바꿔 씁니다. 장미, 모란, 무궁화, 연꽃, 튤립 등이며 정면과 측면 모두 나옵니다. 교배로 새 품종도 만듭니다.
 - **재질 13종**: 수채화, 구아슈, 펜화, 동판화, 금박, 스테인드글라스, 칠보, 나전칠기, 자수, 페이퍼컷, 리소 인쇄, 청자 상감, 네온.
 - **공간 16종**: 패널, 여백, 모서리, 액자, 머리글, 바닥글, 띠, 화환, 로제트, 타일, 아치, 꽃다발, 표본, 흩뿌림, 엠블럼. 임의의 영역도 넣을 수 있습니다.
-- **스타일 15종**: 위 요소를 묶은 조합입니다. `delft`, `morris`, `minhwa`, `najeon`, `goryeo`, `risograph` 등.
+- **스타일 16종**: 위 요소를 묶은 조합입니다. `delft`, `morris`, `minhwa`, `najeon`, `goryeo`, `risograph` 등. `boardingPass`는 꽃 대신 비행기가 자랍니다.
+- **키트**: 꽃(`botany`) 말고 다른 문양도 같은 엔진으로 키웁니다. 지금은 비행기와 항로(`travel`)가 있습니다.
 - **앱용 기능**: 같은 시드는 항상 같은 결과를 내고, 본문 영역을 피해서 자라며, SVG와 Canvas로 출력합니다. 웹 워커에서도 돌아가고, 성장 애니메이션을 지원합니다.
 
 ## 사용법
@@ -76,6 +77,17 @@ flora({
 
 `Species`와 `Material`은 일반 객체라서 직접 정의해 넘길 수 있습니다. 꽃은 `Whorl` 배열이고, 재질은 `Part`를 받아 그리기 명령을 돌려주는 함수입니다.
 
+### 꽃 말고 다른 것 (키트)
+
+성장 엔진은 어디에 무엇을 둘지만 정하고, 무엇을 그릴지는 키트가 정합니다. 기본 키트는 `botany`(꽃)입니다. `travel`은 점선 항로 끝에 비행기가 날고, 잎 자리에 핀과 구름이 붙습니다.
+
+```ts
+flora({ width: 800, height: 400, style: 'boardingPass' });           // travel 키트 + 탑승권 색
+flora({ width: 800, height: 400, kit: 'travel', material: 'riso' });  // 재질은 그대로 고를 수 있습니다
+```
+
+`Kit`도 일반 객체입니다. 줄기(`stem`), 주인공(`hero`), 줄기 옆 조각(`side`), 곁가지(`spray`), 채움(`filler`)을 만드는 함수를 주면 됩니다. 꽃이 아닌 부품은 `kind: 'motif'`에 `role`(`body`, `line`, `dot`)을 달아 재질이 꽃잎, 줄기, 점처럼 칠하게 합니다. 범용화 계획은 [docs/GENERALIZE.md](docs/GENERALIZE.md)에 있습니다.
+
 ## 구조
 
 두 단계로 나뉩니다. 먼저 기하를 키우고, 그다음 재질이 칠합니다. 논문의 핵심 구조이고, 그래서 어떤 꽃이든 어떤 재질로든 칠할 수 있습니다.
@@ -84,7 +96,8 @@ flora({
 |---|---|
 | `src/core` | 시드 난수, 기하, OKLCH 색 |
 | `src/botany` | 꽃, 잎, 꽃차례. 결과는 재질과 무관한 `Part` |
-| `src/grow` | 영역, 빈 공간 장, 적응형 클립아트 엔진 |
+| `src/grow` | 영역, 빈 공간 장, 적응형 클립아트 엔진, 키트 계약(`kit.ts`) |
+| `src/kits` | 꽃이 아닌 키트 (`travel`) |
 | `src/material` | `Part`를 그리기 명령으로 바꾸는 재질과 바탕 |
 | `src/scene` | SVG, Canvas 렌더러 |
 | `src/compose.ts`, `src/styles.ts` | 공간 배치, 스타일 조합 |

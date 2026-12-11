@@ -1,0 +1,33 @@
+/** A contact sheet for one kit across layouts and materials. Usage: kitsheet.ts [kit] [seed]. Writes demo/out/kit-<kit>.html. */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { flora } from '../src/flora.ts';
+import type { FloraOptions, KitName } from '../src/flora.ts';
+
+const kit = (process.argv[2] ?? 'travel') as KitName;
+const seed = process.argv[3] ?? 11;
+const base: FloraOptions = { width: 0, height: 0, kit, palette: 'boarding', material: 'gouache', surface: 'paper', density: 0.7, sway: 0.7 };
+const set: [string, Partial<FloraOptions>][] = [
+  ['panel', { composition: 'panel', width: 420, height: 520 }],
+  ['corner', { composition: 'corner', width: 420, height: 420 }],
+  ['frame', { composition: 'frame', width: 420, height: 520 }],
+  ['scatter', { composition: 'scatter', width: 420, height: 420 }],
+  ['band', { composition: 'band', width: 860, height: 160 }],
+  ['header', { composition: 'header', width: 860, height: 200 }],
+  ['text', { composition: 'panel', width: 420, height: 420, exclude: [{ x: 80, y: 120, width: 260, height: 180 }] }],
+  ['emblem', { composition: 'emblem', width: 120, height: 120 }],
+  ['watercolor', { composition: 'panel', width: 420, height: 420, material: 'watercolor' }],
+  ['riso', { composition: 'panel', width: 420, height: 420, material: 'riso' }],
+  ['ink', { composition: 'panel', width: 420, height: 420, material: 'ink', palette: 'mono' }],
+  ['neon', { composition: 'panel', width: 420, height: 420, material: 'neon', surface: 'night' }],
+];
+let html = '<!doctype html><body style="margin:12px;background:#ddd;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;width:1740px">';
+for (const [label, o] of set) {
+  const art = flora({ ...base, seed, ...o } as FloraOptions);
+  const box = o.exclude?.[0];
+  const svg = box ? art.toSVG().replace('</svg>', `<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="none" stroke="#c00" stroke-dasharray="4 3"/></svg>`) : art.toSVG();
+  console.log(label, art.stats);
+  html += `<figure style="margin:0;background:#fff"><figcaption style="font:12px sans-serif">${kit} / ${label}</figcaption>${svg}</figure>`;
+}
+mkdirSync('demo/out', { recursive: true });
+writeFileSync(`demo/out/kit-${kit}.html`, html);
+console.log(`demo/out/kit-${kit}.html`);

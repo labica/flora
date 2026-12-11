@@ -1,5 +1,8 @@
-export { flora } from './flora.ts';
-export type { Art, FloraOptions, Stats } from './flora.ts';
+export { KIT_NAMES, flora } from './flora.ts';
+export type { Art, FloraOptions, KitName, Stats } from './flora.ts';
+export { botanyKit, stemPart } from './grow/kit.ts';
+export type { FillerBuilder, Hero, HeroChoice, Kit, KitContext, SideBuilder } from './grow/kit.ts';
+export { travelKit } from './kits/travel.ts';
 export { identity } from './identity.ts';
 export { STYLES, STYLE_NAMES } from './styles.ts';
 export type { StyleName } from './styles.ts';
@@ -11,7 +14,7 @@ export { SPRAY_NAMES } from './botany/spray.ts';
 export type { SprayKind } from './botany/spray.ts';
 export type { FlowerSpec, Heart, Profile, Whorl } from './botany/flower.ts';
 export type { LeafKind } from './botany/leaf.ts';
-export type { Ink, Part, PartKind } from './botany/part.ts';
+export type { Ink, Part, PartKind, PartRole } from './botany/part.ts';
 
 export { MATERIALS, MATERIAL_NAMES } from './material/materials.ts';
 export type { MaterialName, MaterialRef } from './material/materials.ts';

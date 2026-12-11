@@ -42,6 +42,8 @@ export interface Part {
   open?: boolean;
   /** Half-width of a stem at its start and end. */
   widths?: readonly [number, number];
+  /** Corners stay corners: the outline is drawn as straight segments, not a smooth curve. */
+  sharp?: boolean;
 }
 
 export function mapPart(p: Part, fn: (pts: readonly Pt[]) => Pt[]): Part {

@@ -36,6 +36,8 @@ export interface Element {
   origin: Pt;
   /** A stem's centre line, whatever its kit draws along it. */
   line?: readonly Pt[];
+  /** A stem's half-width at the start and end of `line`. */
+  widths?: readonly [number, number];
 }
 
 export interface Seed {
@@ -168,6 +170,7 @@ class Grower {
   addStem(line: readonly Pt[], w0: number, w1: number, parent: number): Element {
     const e = this.add('stem', LAYER.stem, this.kit.stem(line, w0, w1), line[0]!, parent);
     e.line = line;
+    e.widths = [w0, w1];
     return e;
   }
 
@@ -502,6 +505,7 @@ class Grower {
         if (this.clear([...stalk, ...parts])) {
           const e = this.add('stem', LAYER.stem, stalk, near.p, near.element);
           e.line = stem;
+          e.widths = [w0, w1];
         } else parts = [];
       } else {
         parts = make.curl(near.p, near.tangent + r.jit(0.6), Math.max(goal.r, o.unit * 0.2));

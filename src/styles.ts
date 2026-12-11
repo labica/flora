@@ -1,7 +1,7 @@
 /** Curated looks. A style is a set of default options; anything can still be overridden. */
 import type { FloraOptions } from './flora.ts';
 
-type StyleOptions = Pick<FloraOptions, 'flowers' | 'sprays' | 'material' | 'palette' | 'surface' | 'density' | 'sway'>;
+type StyleOptions = Pick<FloraOptions, 'kit' | 'flowers' | 'sprays' | 'material' | 'palette' | 'surface' | 'density' | 'sway'>;
 
 export const STYLES = {
   /** The look of the reference page: one cobalt ink, tended margins. */
@@ -34,6 +34,8 @@ export const STYLES = {
   goryeo: { material: 'celadon', palette: 'mono', surface: 'celadon', flowers: ['peony', 'chrysanthemum', 'lotus', 'plumBlossom'], sprays: ['cyme', 'berries'], density: 0.75 },
   /** Fine line only. */
   sketch: { material: 'ink', palette: 'mono', surface: 'paper', flowers: ['rose', 'poppy', 'cosmos', 'lily'], sprays: ['fern', 'umbel', 'gypsophila'], density: 0.75 },
+  /** Theme 14: dashed routes, planes, pins and clouds on a boarding pass. Not a flower in sight. */
+  boardingPass: { kit: 'travel', material: 'gouache', palette: 'boarding', surface: 'paper', density: 0.7, sway: 0.7 },
 } as const satisfies Record<string, StyleOptions>;
 
 export type StyleName = keyof typeof STYLES;
