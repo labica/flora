@@ -8,6 +8,21 @@ flora를 꽃 전용에서 절차적 문양 생성 범용 라이브러리로 넓�
 - 이름은 **`flora` 유지**입니다.
 - Part 역할은 식물 이름(`PartKind`) 위에 **덧붙입니다**. 기존 재질은 지금처럼 `kind`를 보고, 새 키트의 부품은 역할로 그려집니다.
 
+## 진행 상황
+
+| 단계 | 상태 | 내용 |
+|---|---|---|
+| 1. 키트 분리 + 비행기 | **완료** (2026-12-11, 브랜치 `generalize-kit`) | `src/grow/kit.ts`의 `Kit` 계약, 기본 `botanyKit`, `src/kits/travel.ts`, 스타일 `boardingPass`. 꽃 출력은 한 픽셀도 바뀌지 않음 (`npm run golden`) |
+| 2. `flow` 생성기 (붓터치) | 할 일 | |
+| 3. `band` 생성기 (파도) | 할 일 | |
+
+1단계 뒤에도 이름이 식물인 채로 남은 곳입니다. 동작에는 문제가 없고, 키트가 늘면 정리합니다.
+
+- `Element.type`: `bloom`, `leaf`, `bud`, `tendril`. 비행기도 `bloom`으로 셉니다 (`stats.blooms`).
+- `Ink`: `bloom`, `leaf`, `stem`, `heart`, `gold`. 팔레트 칸 이름입니다.
+- 재질의 `kind` 분기: 식물 부품은 그대로 `kind`로 칠하고, `motif` 부품은 `role`로 칠합니다.
+- `compose.ts`: `Seed.crown`(줄기 끝 주인공), `emblem`. 키트 훅(`hero`, `side`)으로 그리므로 다른 키트에서도 동작합니다.
+
 ## 테마에서 본 세 요소
 
 테마 저장소(S04.090 `theme/`)의 실제 모양을 기준으로 했습니다.
@@ -20,7 +35,9 @@ flora를 꽃 전용에서 절차적 문양 생성 범용 라이브러리로 넓�
 
 세 요소가 서로 다른 생성 방식을 요구합니다. 비행기만 지금 엔진에 그대로 맞습니다.
 
-## 지금 코드에서 꽃에 묶인 곳
+## 결정 당시 코드에서 꽃에 묶였던 곳
+
+1단계 이전 기준입니다. 엔진 결합은 1단계에서 풀었습니다 (위 "진행 상황").
 
 - `grow/engine.ts`: `buildFlower`, `buildLeaf`, `buildSpray`를 직접 부름. 단계(주인공 → 잎 → 스프레이 → 필러)도 식물 전제.
 - `botany/part.ts`: `PartKind`가 `petal`, `leaf`, `stem` 등 식물 이름.
@@ -36,7 +53,7 @@ flora를 꽃 전용에서 절차적 문양 생성 범용 라이브러리로 넓�
 엔진의 역할(줄기·주인공·곁가지·필러)은 그대로 두고, 각 역할을 만드는 함수를 `Kit` 객체로 받습니다. 지금 식물학은 기본 키트가 됩니다.
 
 ```ts
-flora({ kit: travelKit, style: 'boarding-pass', ... })
+flora({ kit: 'travel', style: 'boardingPass', ... })   // 1단계에서 실제로 정한 이름
 // travelKit = { stem: 점선 항로, hero: 비행기, minor: 핀·구름, filler: 점 }
 ```
 

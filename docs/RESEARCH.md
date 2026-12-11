@@ -42,7 +42,9 @@
 
 꽃 전용에서 절차적 문양 생성 범용 라이브러리로 넓히는 안을 검토하려고 찾은 자료입니다. 구조는 아직 정하지 않았습니다.
 
-현재 코드에서 요소와 무관한 부분은 `grow/field.ts`, `grow/region.ts`, `scene/`입니다. 나머지는 꽃에 묶여 있습니다.
+아래는 조사 당시(키트 분리 전) 코드 기준입니다. 그 뒤 진행은 [GENERALIZE.md](GENERALIZE.md)의 "진행 상황"에 있습니다.
+
+조사 당시 요소와 무관한 부분은 `grow/field.ts`, `grow/region.ts`, `scene/`이었습니다. 나머지는 꽃에 묶여 있었습니다.
 
 - `grow/engine.ts`는 `buildFlower`, `buildLeaf`, `buildSpray`를 직접 부릅니다. `Element.type`과 `PartKind`는 식물 이름으로 고정되어 있습니다.
 - `material/materials.ts`는 `Part.kind`(`petal`, `leaf`, `stem`, `anther` 등)에 따라 그리는 법을 나눕니다.

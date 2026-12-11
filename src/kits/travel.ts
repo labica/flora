@@ -145,8 +145,10 @@ export function travelKit(c: KitContext): Kit {
       const isPin = !emblem && r.chance(0.55);
       return (key, at, dir, size) => {
         const q = r.fork(key);
-        // A pin stands up on the route, its tip on the line, leaning only a little with the stem.
-        if (isPin) return pin(at, dir + angleDiff(dir, -Math.PI / 2) * 0.85, size * 0.62, variant(q));
+        // A pin stands up from the route with its tip on the line. The engine measured room along
+        // `dir`, so a pin may only lean a little from it; where `dir` is far from upright, a cloud.
+        const lean = angleDiff(dir, -Math.PI / 2);
+        if (isPin && Math.abs(lean) < 0.8) return pin(at, dir + lean * 0.5, size * 0.62, variant(q));
         const w = size * 0.9;
         const centre = polar(at, dir, size * 0.5);
         return [motif('body', 'leaf', cloud(q, centre, w), [[centre[0], centre[1] + w * 0.2], [centre[0], centre[1] - w * 0.3]], w * 0.6)];
