@@ -3,3 +3,4 @@ dist/
 demo/out/
 *.log
 .DS_Store
+CLAUDE.md
