@@ -119,9 +119,12 @@ npm test            # Node 내장 테스트 러너
 npm run typecheck
 npm run build       # dist/
 npm run demo        # demo/out/index.html 플레이그라운드
+npm run golden      # 출력 지문이 바뀐 경우 목록
 ```
 
 Node 22.6 이상이 필요합니다.
+
+같은 시드는 늘 같은 문양이어야 하므로, `npm test`는 여러 옵션의 출력 지문(`tests/golden.json`)이 그대로인지도 봅니다. 출력을 일부러 바꿨을 때만 `npm run golden -- --write`로 다시 기록합니다.
 
 
 ## 라이선스
