@@ -15,8 +15,10 @@ import { rampFor } from './types.ts';
 import type { Material, PaintContext } from './types.ts';
 
 const outlineSubs = (p: Part): Sub[] => (p.cluster ? p.cluster.map((c) => poly(c, false)) : [poly(p.outline, false)]);
-const dots = (p: Part): boolean => p.kind === 'floret' || p.kind === 'anther';
-const thin = (p: Part): boolean => !!p.open || p.kind === 'stem' || p.kind === 'tendril';
+const dots = (p: Part): boolean => p.kind === 'floret' || p.kind === 'anther' || p.role === 'dot';
+const thin = (p: Part): boolean => !!p.open || p.kind === 'stem' || p.kind === 'tendril' || p.role === 'line';
+/** Lit like a petal: pale at the base, deeper toward the tip. */
+const petalLike = (p: Part): boolean => p.kind === 'petal' || p.kind === 'bud' || p.role === 'body';
 const fine = (w: number, c: PaintContext): number => Math.max(0.3, w * lerp(0.7, 1, c.detail));
 
 function shaft(p: Part): readonly [Pt, Pt] {
@@ -33,7 +35,7 @@ const body = (p: Part): Sub => poly(p.outline);
 
 /** Tone for a part: filled shapes sit on the ramp by role, shade moves them. */
 function baseTone(p: Part): number {
-  const role = p.kind === 'leaf' ? 0.3 : p.kind === 'sepal' ? 0.24 : p.kind === 'stem' ? 0.16 : p.kind === 'tendril' ? 0.2 : p.kind === 'bud' ? 0.32 : p.kind === 'disc' ? 0.34 : 0.38;
+  const role = p.role === 'line' ? 0.16 : p.kind === 'leaf' ? 0.3 : p.kind === 'sepal' ? 0.24 : p.kind === 'stem' ? 0.16 : p.kind === 'tendril' ? 0.2 : p.kind === 'bud' ? 0.32 : p.kind === 'disc' ? 0.34 : 0.38;
   return clamp(role - p.shade * 0.14, 0.02, 0.9);
 }
 
@@ -59,7 +61,7 @@ const watercolor: Material = {
     const size = p.size;
     const r = c.rng;
     const ops: DrawOp[] = [];
-    if (p.kind === 'petal' || p.kind === 'bud') {
+    if (petalLike(p)) {
       const pale = clamp(t + 0.52, 0, 0.98);
       ops.push({ op: 'fill', subs: [body(p)], paint: gradient(p, [[0, ramp(pale)], [0.32, ramp(t + 0.22)], [0.7, ramp(t)], [1, ramp(t - 0.05)]]) });
     } else {

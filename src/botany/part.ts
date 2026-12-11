@@ -4,13 +4,22 @@
  */
 import type { Pt } from '../core/geom.ts';
 
-export type PartKind = 'petal' | 'sepal' | 'leaf' | 'stem' | 'disc' | 'floret' | 'filament' | 'anther' | 'bud' | 'berry' | 'tendril';
+/** Plant names, plus `motif` for anything a non-botanical kit makes. */
+export type PartKind = 'petal' | 'sepal' | 'leaf' | 'stem' | 'disc' | 'floret' | 'filament' | 'anther' | 'bud' | 'berry' | 'tendril' | 'motif';
+
+/**
+ * How a material should treat a part that is not a plant: `body` as a petal (a lit, filled shape),
+ * `line` as a stem (a thin open ribbon), `dot` as a floret (a small flat mark). Plant parts leave it
+ * out and are painted by `kind` as before.
+ */
+export type PartRole = 'body' | 'line' | 'dot';
 
 /** Which palette ink paints a part. */
 export type Ink = 'bloom' | 'heart' | 'leaf' | 'stem' | 'gold';
 
 export interface Part {
   kind: PartKind;
+  role?: PartRole;
   outline: readonly Pt[];
   /** Base to tip, used for gradients and stitch direction. */
   axis: readonly [Pt, Pt];

@@ -10,19 +10,14 @@
  * intention. From florilegium comes the motif table of size, weight and limit; from tikz-flora the
  * idea that space left in text can be filled by the same loop.
  */
-import { TAU, angleDiff, clamp, dist, hermite, lerp, polar, ribbon } from '../core/geom.ts';
+import { TAU, angleDiff, clamp, dist, hermite, lerp, polar } from '../core/geom.ts';
 import type { Pt } from '../core/geom.ts';
 import { noise1 } from '../core/rng.ts';
 import type { Rng } from '../core/rng.ts';
-import { buildFlower } from '../botany/flower.ts';
-import { bud, buildLeaf, tendril } from '../botany/leaf.ts';
 import type { Part } from '../botany/part.ts';
-import { resolveSpecies } from '../botany/species.ts';
-import type { FlowerRef, Species } from '../botany/species.ts';
-import { buildSpray } from '../botany/spray.ts';
-import type { SprayKind } from '../botany/spray.ts';
 import { Field } from './field.ts';
 import type { Circle, FieldOptions } from './field.ts';
+import type { Kit } from './kit.ts';
 import type { Region } from './region.ts';
 
 /** Paint order, back to front. */
@@ -39,6 +34,8 @@ export interface Element {
   parent: number;
   /** Where it opens from. */
   origin: Pt;
+  /** A stem's centre line, whatever its kit draws along it. */
+  line?: readonly Pt[];
 }
 
 export interface Seed {
@@ -82,10 +79,8 @@ export interface GrowOptions {
   planted?: Planted;
   seeds: readonly Seed[];
   rng: Rng;
-  flowers: readonly FlowerRef[];
-  sprays: readonly SprayKind[];
-  /** How many palette inks to use for blooms. */
-  variants: number;
+  /** What grows: botany by default. */
+  kit: Kit;
   /** Scale of the largest flower in pixels. */
   unit: number;
   /** 0 airy to 1 full, can exceed 1. */
@@ -119,20 +114,6 @@ interface StemPoint {
   used: number;
 }
 
-function stemPart(line: readonly Pt[], w0: number, w1: number): Part {
-  return {
-    kind: 'stem',
-    outline: ribbon(line, (t) => lerp(w0, w1, t)),
-    axis: [line[0]!, line[line.length - 1]!],
-    size: w0 * 2,
-    ink: 'stem',
-    variant: 0,
-    shade: 0,
-    rib: line,
-    widths: [w0, w1],
-  };
-}
-
 class Grower {
   readonly o: GrowOptions;
   readonly field: Field;
@@ -140,7 +121,7 @@ class Grower {
   readonly elements: Element[] = [];
   readonly stems: StemPoint[] = [];
   readonly excluded: Circle[] = [];
-  readonly species: Species[];
+  readonly kit: Kit;
   readonly reachLimit: number;
   private born = 0;
 
@@ -153,7 +134,7 @@ class Grower {
     // Resolution follows the design scale, not the output size.
     const cell = clamp(o.unit / 7, Math.max(1, long / 360), Math.max(short / 12, 2));
     this.field = new Field(o.region, cell, o.wrap);
-    this.species = o.flowers.map(resolveSpecies);
+    this.kit = o.kit;
     this.reachLimit = o.unit * 3.2;
   }
 
@@ -181,6 +162,12 @@ class Grower {
   add(type: Element['type'], layer: number, parts: Part[], origin: Pt, parent: number): Element {
     const e: Element = { id: this.elements.length, type, layer, parts, born: this.born++, parent, origin };
     this.elements.push(e);
+    return e;
+  }
+
+  addStem(line: readonly Pt[], w0: number, w1: number, parent: number): Element {
+    const e = this.add('stem', LAYER.stem, this.kit.stem(line, w0, w1), line[0]!, parent);
+    e.line = line;
     return e;
   }
 
@@ -241,19 +228,15 @@ class Grower {
     if (pts.length < 4) return;
     const w0 = o.unit * 0.05;
     const w1 = o.unit * 0.012;
-    const e = this.add('stem', LAYER.stem, [stemPart(pts, w0, w1)], pts[0]!, -1);
+    const e = this.addStem(pts, w0, w1, -1);
     this.addStemPoints(pts, w0, w1, e.id);
     field.stampLine(pts, o.unit * 0.09);
     if (seed.crown) this.bloomAt(pts[pts.length - 1]!, heading, o.unit, e.id);
   }
 
   bloomAt(c: Pt, facing: number, R: number, parent: number): Pt {
-    const { o } = this;
     const r = this.rng.fork(`b${this.elements.length}`);
-    const sp = r.pick(this.species);
-    const tilt = r.range(sp.tilt[0], sp.tilt[1]);
-    const v = r.int(0, Math.max(0, o.variants - 1));
-    const built = buildFlower(sp, r, c, R, facing, tilt, v, o.detail ?? 1);
+    const built = this.kit.hero(r, c, R, facing);
     this.add('bloom', LAYER.bloom, built.parts, c, parent);
     this.field.stampDisc(c[0], c[1], R, 0.92);
     return built.anchor;
@@ -292,7 +275,7 @@ class Grower {
     const { o } = this;
     const w0 = clamp(b.from.width * 0.72, o.unit * 0.012, o.unit * 0.034);
     const w1 = o.unit * 0.008;
-    const e = this.add('stem', LAYER.stem, [stemPart(b.line, w0, w1)], b.line[0]!, b.from.element);
+    const e = this.addStem(b.line, w0, w1, b.from.element);
     // The end of a branch runs under its bloom, so nothing may sprout from it.
     this.addStemPoints(b.line.slice(0, Math.max(2, Math.round(b.line.length * trim))), w0, w1, e.id);
     this.field.stampLine(b.line, o.unit * 0.05);
@@ -305,16 +288,13 @@ class Grower {
     p.stems.forEach((s) => {
       if (s.line.length < 2) return;
       const [w0, w1] = s.widths;
-      const e = this.add('stem', LAYER.stem, [stemPart(s.line, w0, w1)], s.line[0]!, -1);
+      const e = this.addStem(s.line, w0, w1, -1);
       this.addStemPoints(s.line, w0, w1, e.id);
       field.stampLine(s.line, Math.max(w0, o.unit * 0.05));
     });
     p.blooms.forEach((b, i) => {
       const r = this.rng.fork(`pb${i}`);
-      const sp = b.flower !== undefined ? this.species[b.flower % this.species.length]! : r.pick(this.species);
-      const tilt = r.range(sp.tilt[0], sp.tilt[1]);
-      const v = b.variant ?? r.int(0, Math.max(0, o.variants - 1));
-      const built = buildFlower(sp, r, b.at, b.radius, b.facing, tilt, v, o.detail ?? 1);
+      const built = this.kit.hero(r, b.at, b.radius, b.facing, { index: b.flower, variant: b.variant });
       this.add('bloom', LAYER.bloom, built.parts, b.at, -1);
       field.stampDisc(b.at[0], b.at[1], b.radius, 1.02);
     });
@@ -335,10 +315,7 @@ class Grower {
       const near = this.nearestStem(c);
       const away = near ? Math.atan2(c[1] - near.p[1], c[0] - near.p[0]) : -Math.PI / 2;
       const facing = away + angleDiff(away, -Math.PI / 2) * 0.3 + r.jit(0.4);
-      const sp = r.pick(this.species);
-      const tilt = r.range(sp.tilt[0], sp.tilt[1]);
-      const v = r.int(0, Math.max(0, o.variants - 1));
-      const built = buildFlower(sp, r, c, R, facing, tilt, v, o.detail ?? 1);
+      const built = this.kit.hero(r, c, R, facing);
       const b = this.clear(built.parts) ? this.branchTo(built.anchor, facing, this.reachLimit * 1.15) : null;
       if (!this.clear(built.parts) || (!b && !o.scattered)) {
         this.excluded.push({ x: goal.x, y: goal.y, r: goal.r * 0.6 });
@@ -377,9 +354,9 @@ class Grower {
     const { o, field } = this;
     const s = o.leafScale ?? 1;
     const L = o.unit * 0.85 * s;
-    const stems = this.elements.filter((e) => e.type === 'stem' && e.id >= fromId);
+    const stems = this.elements.filter((e) => e.type === 'stem' && e.line && e.id >= fromId);
     for (const e of stems) {
-      const rib = e.parts[0]!.rib!;
+      const rib = e.line!;
       const len = rib.length;
       const r = this.rng.fork(`l${e.id}`);
       const spacing = Math.max(3, Math.round(len / Math.max(2, (lineLen(rib) / (o.unit * 0.8)) * o.density)));
@@ -390,11 +367,11 @@ class Grower {
         const a = Math.atan2(rib[i + 1]![1] - rib[i - 1]![1], rib[i + 1]![0] - rib[i - 1]![0]);
         side = -side;
         const dir = a + side * r.range(0.62, 1.05);
-        const sp = r.pick(this.species);
+        const piece = this.kit.side(r);
         const size = L * r.range(0.62, 1.12);
         const fit = this.fitLeaf(p, dir, size);
         if (fit < o.unit * 0.3) continue;
-        const parts = buildLeaf(r.fork(i), p, dir, fit, sp.leaf, r.chance(0.5));
+        const parts = piece(i, p, dir, fit);
         if (!this.clear(parts)) continue;
         this.add('leaf', LAYER.leaf, parts, p, e.id);
         const c = polar(p, dir, fit * 0.55);
@@ -418,7 +395,8 @@ class Grower {
   /** Phase: sprays into mid-sized holes, on branches that become stems themselves. */
   phaseSprays(rMin: number, limit: number): void {
     const { o, field } = this;
-    if (!o.sprays.length) return;
+    const make = this.kit.spray;
+    if (!make) return;
     let placed = 0;
     for (let tries = 0; tries < limit * 5 && placed < limit; tries++) {
       const goal = field.largest(this.reachLimit, this.excluded);
@@ -431,8 +409,7 @@ class Grower {
       const size = clamp(goal.r * 1.5, o.unit * 0.35, o.unit * 1.7);
       const dir = toward + angleDiff(toward, -Math.PI / 2) * 0.25;
       const base = polar(c, dir + Math.PI, Math.min(goal.r * 0.8, size * 0.5));
-      const kind = r.pick(o.sprays);
-      const spray = buildSpray(kind, r, base, dir, size, r.int(0, Math.max(0, o.variants - 1)));
+      const spray = make(r, base, dir, size);
       const b = this.clear(spray) ? this.branchTo(base, dir, this.reachLimit) : null;
       if (!b) {
         this.excluded.push({ x: goal.x, y: goal.y, r: goal.r * 0.7 });
@@ -510,20 +487,24 @@ class Grower {
       const dir = Math.atan2(c[1] - near.p[1], c[0] - near.p[0]);
       const size = clamp(d + goal.r * 0.7, o.unit * 0.12, o.unit * 0.8);
       const roll = r.next();
-      const sp = r.pick(this.species);
+      const make = this.kit.filler(r);
       let parts: Part[];
       let type: Element['type'] = 'leaf';
       if (roll < 0.45) {
-        parts = buildLeaf(r, near.p, dir, size, sp.leaf);
+        parts = make.leaf(near.p, dir, size);
       } else if (roll < 0.75 || !o.tendrils) {
         const stem = hermite(near.p, polar([0, 0], near.tangent, d), c, polar([0, 0], dir, d * 0.6), 10);
-        const stalk = stemPart(stem, o.unit * 0.012, o.unit * 0.006);
-        parts = bud(r, c, dir, Math.max(goal.r * 0.9, o.unit * 0.12), r.int(0, Math.max(0, o.variants - 1)));
+        const w0 = o.unit * 0.012;
+        const w1 = o.unit * 0.006;
+        const stalk = this.kit.stem(stem, w0, w1);
+        parts = make.knob(c, dir, Math.max(goal.r * 0.9, o.unit * 0.12));
         type = 'bud';
-        if (this.clear([stalk, ...parts])) this.add('stem', LAYER.stem, [stalk], near.p, near.element);
-        else parts = [];
+        if (this.clear([...stalk, ...parts])) {
+          const e = this.add('stem', LAYER.stem, stalk, near.p, near.element);
+          e.line = stem;
+        } else parts = [];
       } else {
-        parts = [tendril(r, near.p, near.tangent + r.jit(0.6), Math.max(goal.r, o.unit * 0.2))];
+        parts = make.curl(near.p, near.tangent + r.jit(0.6), Math.max(goal.r, o.unit * 0.2));
         type = 'tendril';
       }
       field.stampDisc(c[0], c[1], goal.r, 0.92);
@@ -553,11 +534,11 @@ export function grow(o: GrowOptions): Growth {
     const c: Pt = [(x0 + x1) / 2, (y0 + y1) / 2];
     const size = Math.min(x1 - x0, y1 - y0);
     const r = o.rng.fork('emblem');
-    const leaf = r.pick(g.species).leaf;
+    const side = g.kit.side(r, true);
     const lean = r.jit(0.5);
     for (const s of [1, -1]) {
       const a = Math.PI / 2 + s * (1.05 + r.jit(0.2)) + lean;
-      g.add('leaf', LAYER.leaf, buildLeaf(r.fork(s), c, a, size * 0.46, leaf === 'fern' || leaf === 'feather' ? 'ovate' : leaf), c, -1);
+      g.add('leaf', LAYER.leaf, side(s, c, a, size * 0.46), c, -1);
     }
     g.bloomAt([c[0], c[1] - size * 0.04], -Math.PI / 2 + lean * 0.3, size * 0.36, -1);
     return { elements: g.elements, field: g.field };

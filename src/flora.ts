@@ -13,6 +13,7 @@ import { Rng, hashString } from './core/rng.ts';
 import type { Seed as SeedValue } from './core/rng.ts';
 import { grow } from './grow/engine.ts';
 import type { Element, Planted } from './grow/engine.ts';
+import { botanyKit } from './grow/kit.ts';
 import { rect } from './grow/region.ts';
 import type { Box, Region } from './grow/region.ts';
 import { MATERIAL_NAMES, resolveMaterial } from './material/materials.ts';
@@ -139,14 +140,13 @@ export function flora(input: FloraOptions): Art {
 
   const keep = o.exclude ?? [];
   const forbid = keep.length ? (x: number, y: number): boolean => keep.some((b) => x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height) : undefined;
+  const kit = botanyKit(flowers, o.sprays ?? SPRAY_NAMES.filter(() => true).slice(0, 4), { variants: palette.blooms.length, detail });
   const growth = grow({
     region,
     seeds: layout.seeds,
     rng: rng.fork('grow'),
-    flowers,
+    kit,
     planted: o.plant,
-    sprays: o.sprays ?? SPRAY_NAMES.filter(() => true).slice(0, 4),
-    variants: palette.blooms.length,
     unit,
     density: (o.density ?? 0.85) * (layout.density ?? 1),
     sway: o.sway ?? 1,
@@ -222,6 +222,10 @@ function growingStem(p: Part, t: number): Part {
   return { ...p, rib, outline: ribbon(rib, (u) => lerp(a, b, u * t)), axis: [rib[0]!, rib[rib.length - 1]!] };
 }
 
+function moved(e: Element, map: (pts: readonly Pt[]) => Pt[]): Element {
+  return { ...e, parts: e.parts.map((p) => mapPart(p, map)), origin: map([e.origin])[0]!, line: e.line && map(e.line) };
+}
+
 function expand(elements: readonly Element[], layout: ReturnType<typeof plan>, W: number, H: number): { e: Element; copy: number }[] {
   const out: { e: Element; copy: number }[] = [];
   const sym = layout.symmetry;
@@ -240,7 +244,7 @@ function expand(elements: readonly Element[], layout: ReturnType<typeof plan>, W
             const dy = flip ? -(y - cy) : y - cy;
             return [cx + dx * c - dy * s, cy + dx * s + dy * c] as Pt;
           });
-        out.push({ e: { ...e, parts: e.parts.map((p) => mapPart(p, map)), origin: map([e.origin])[0]! }, copy: k });
+        out.push({ e: moved(e, map), copy: k });
       }
     }
     return out;
@@ -256,7 +260,7 @@ function expand(elements: readonly Element[], layout: ReturnType<typeof plan>, W
       for (const dx of xs) {
         for (const dy of ys) {
           const map = (pts: readonly Pt[]): Pt[] => pts.map(([x, y]) => [x + dx, y + dy] as Pt);
-          out.push({ e: dx || dy ? { ...e, parts: e.parts.map((p) => mapPart(p, map)), origin: map([e.origin])[0]! } : e, copy: copy++ });
+          out.push({ e: dx || dy ? moved(e, map) : e, copy: copy++ });
         }
       }
     }
