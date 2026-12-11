@@ -20,6 +20,9 @@ const set: [string, Partial<FloraOptions>][] = [
   ['ink', { composition: 'panel', width: 420, height: 420, material: 'ink', palette: 'mono' }],
   ['neon', { composition: 'panel', width: 420, height: 420, material: 'neon', surface: 'night' }],
 ];
+// Every hero once, by index, for checking shapes by eye.
+const lineup = Array.from({ length: 14 }, (_, i) => ({ at: [70 + (i % 7) * 120, 90 + Math.floor(i / 7) * 150] as [number, number], radius: 50, facing: -Math.PI / 2, flower: i, variant: i % 3 }));
+set.unshift(['heroes', { width: 860, height: 320, plant: { stems: [], blooms: lineup } }]);
 let html = '<!doctype html><body style="margin:12px;background:#ddd;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;width:1740px">';
 for (const [label, o] of set) {
   const art = flora({ ...base, seed, ...o } as FloraOptions);

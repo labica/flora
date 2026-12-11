@@ -137,6 +137,7 @@ class Grower {
     const cell = clamp(o.unit / 7, Math.max(1, long / 360), Math.max(short / 12, 2));
     this.field = new Field(o.region, cell, o.wrap);
     this.kit = o.kit;
+    o.kit.reset?.();
     this.reachLimit = o.unit * 3.2;
   }
 

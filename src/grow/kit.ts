@@ -45,6 +45,12 @@ export interface FillerBuilder {
 
 export interface Kit {
   readonly name: string;
+  /**
+   * A kit that keeps state while it grows (such as which heroes it has used) clears it here. The
+   * engine calls it at the start of every ornament, so the same options always give the same
+   * result even when one kit object is reused, and a kit spread with overrides keeps them.
+   */
+  reset?(): void;
   /** Parts drawn along a stem line; the engine keeps the line itself for layout. */
   stem(line: readonly Pt[], w0: number, w1: number): Part[];
   /** The main motif of radius R at c, pointing along `facing`. */

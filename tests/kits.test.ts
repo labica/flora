@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MATERIAL_NAMES, botanyKit, flora, stemPart } from '../src/index.ts';
+import { MATERIAL_NAMES, Rng, botanyKit, flora, stemPart, travelKit } from '../src/index.ts';
 import type { CompositionName, DrawOp, Kit } from '../src/index.ts';
 import { circlePoly } from '../src/core/geom.ts';
 import type { Pt } from '../src/core/geom.ts';
@@ -61,6 +61,30 @@ test('a planted route grows travel pieces', () => {
   });
   assert.equal(art.stats.blooms, 1);
   assert.ok(art.stats.elements > 3);
+});
+
+test('every travel hero builds, and planes are only part of the mix', () => {
+  const blooms = Array.from({ length: 13 }, (_, i) => ({ at: [60 + (i % 7) * 110, 80 + Math.floor(i / 7) * 140] as [number, number], radius: 44, facing: -1.2, flower: i }));
+  const art = flora({ width: 820, height: 320, seed: 1, kit: 'travel', plant: { stems: [], blooms } });
+  assert.equal(art.stats.blooms, 13);
+  assert.ok(outerPoints(art.scene.ops).every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+  // A plane is the only one-part hero; landmarks and props have several.
+  const kit = travelKit({ variants: 3, detail: 1 });
+  let planes = 0;
+  for (let i = 0; i < 40; i++) if (kit.hero(new Rng(i), [0, 0], 40, -1.2).parts.length === 1) planes++;
+  assert.ok(planes > 2 && planes < 14, `${planes} of 40 heroes are planes`);
+});
+
+test('a reused travel kit object still gives the same output', () => {
+  const kit = travelKit({ variants: 3, detail: 1 });
+  const a = flora({ width: 400, height: 300, seed: 1, kit }).toSVG();
+  const b = flora({ width: 400, height: 300, seed: 1, kit }).toSVG();
+  assert.equal(a, b);
+  // A kit spread with an override keeps the override.
+  let calls = 0;
+  const custom: Kit = { ...kit, hero: (...args) => (calls++, kit.hero(...args)) };
+  flora({ width: 300, height: 300, seed: 1, kit: custom, plant: { stems: [], blooms: [{ at: [150, 150], radius: 40, facing: -1.5 }] } });
+  assert.equal(calls, 1);
 });
 
 test('a travel route grows from its start in the animation', () => {

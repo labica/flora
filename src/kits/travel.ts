@@ -1,45 +1,19 @@
 /**
- * Travel: the boarding-pass look (theme 14). Routes are dashed lines, the heroes are planes flying
- * off the end of a route, pins and clouds hang where leaves would, and the small change is
- * waypoints, sparkles and dotted contrails.
+ * Travel: the boarding-pass look (theme 14). Routes are dashed lines; the heroes are planes flying
+ * off the end of a route, world landmarks and things travellers carry (travel-heroes.ts); pins and
+ * clouds hang where leaves would, and the small change is waypoints, sparkles and dotted contrails.
  */
 import { TAU, angleDiff, circlePoly, clamp, lineLength, polar, resample, ribbon, transform } from '../core/geom.ts';
 import type { Pt } from '../core/geom.ts';
 import type { Rng } from '../core/rng.ts';
 import type { Ink, Part, PartRole } from '../botany/part.ts';
 import type { Kit, KitContext } from '../grow/kit.ts';
+import { HEROES } from './travel-heroes.ts';
 
 function motif(role: PartRole, ink: Ink, outline: Pt[], axis: readonly [Pt, Pt], size: number, variant = 0): Part {
   return { kind: 'motif', role, ink, outline, axis: [axis[0], axis[1]], size, variant, shade: 0 };
 }
 
-/** Cubic Bézier points after the start. */
-function cubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: number): Pt[] {
-  const out: Pt[] = [];
-  for (let i = 1; i <= n; i++) {
-    const t = i / n;
-    const u = 1 - t;
-    out.push([
-      u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
-      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
-    ]);
-  }
-  return out;
-}
-
-/** The plane icon of theme 14, centred, nose toward -y, about 19 units across and 19.5 long. */
-const PLANE: readonly Pt[] = (() => {
-  const raw: Pt[] = [
-    [21, 15.5], [21, 13.5], [13.5, 9], [13.5, 3.5],
-    ...cubic([13.5, 3.5], [13.5, 2.7], [12.8, 2], [12, 2], 4),
-    ...cubic([12, 2], [11.2, 2], [10.5, 2.7], [10.5, 3.5], 4),
-    [10.5, 9], [3, 13.5], [3, 15.5], [10.5, 13.2], [10.5, 18.5], [8.5, 20], [8.5, 21.5], [12, 20.5],
-    [15.5, 21.5], [15.5, 20], [13.5, 18.5], [13.5, 13.2],
-  ];
-  return raw.map(([x, y]) => [x - 12, y - 12] as Pt);
-})();
-const NOSE: Pt = [0, -10];
-const TAIL: Pt = [0, 9.5];
 
 /** Runs of a line cut into dashes, `dash` long with `gap` between. */
 function dashes(line: readonly Pt[], dash: number, gap: number): Pt[][] {
@@ -124,8 +98,10 @@ function dotted(dots: readonly { c: Pt; r: number }[], ink: Ink): Part {
 
 export function travelKit(c: KitContext): Kit {
   const variant = (r: Rng): number => r.int(0, Math.max(0, c.variants - 1));
+  const used = new Map<string, number>();
   return {
     name: 'travel',
+    reset: () => used.clear(),
     stem(line, w0, w1) {
       const w = Math.max(0.5, (w0 + w1) * 0.36);
       const dash = Math.max(3, w * 7);
@@ -134,12 +110,18 @@ export function travelKit(c: KitContext): Kit {
       );
     },
     hero(r, at, R, facing, choice) {
+      // Heroes already used in this ornament are picked less, so one page mixes many.
+      const hero = choice?.index !== undefined ? HEROES[choice.index % HEROES.length]! : r.weighted(HEROES, (h) => h.weight / (1 + 3 * (used.get(h.name) ?? 0)))!;
+      used.set(hero.name, (used.get(hero.name) ?? 0) + 1);
       const v = choice?.variant ?? variant(r);
-      const rot = facing + Math.PI / 2 + r.jit(0.08);
-      const s = (R * 2 * 0.95) / 19;
-      const outline = transform(PLANE, at[0], at[1], rot, s);
-      const [tail, nose] = transform([TAIL, NOSE], at[0], at[1], rot, s) as [Pt, Pt];
-      return { parts: [{ ...motif('body', 'bloom', outline, [tail, nose], R * 2, v), sharp: true }], anchor: tail };
+      // The plane flies along its route; everything else stands, leaning a little toward it.
+      const rot = hero.upright ? angleDiff(-Math.PI / 2, facing) * 0.15 + r.jit(0.1) : facing + Math.PI / 2 + r.jit(0.08);
+      const place = (pts: readonly Pt[]): Pt[] => transform(pts, at[0], at[1], rot, R);
+      const parts = hero.build(r).map((s): Part => {
+        const [a, b] = place(s.axis) as [Pt, Pt];
+        return { ...motif(s.role, s.ink, place(s.pts), [a, b], s.size * R, s.ink === 'bloom' ? v : 0), sharp: s.sharp };
+      });
+      return { parts, anchor: place([hero.anchor])[0]! };
     },
     side(r, emblem = false) {
       const isPin = !emblem && r.chance(0.55);
