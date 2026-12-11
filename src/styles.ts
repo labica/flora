@@ -1,7 +1,7 @@
 /** Curated looks. A style is a set of default options; anything can still be overridden. */
 import type { FloraOptions } from './flora.ts';
 
-type StyleOptions = Pick<FloraOptions, 'generator' | 'kit' |'flowers' | 'sprays' | 'material' | 'palette' | 'surface' | 'density' | 'sway'>;
+type StyleOptions = Pick<FloraOptions, 'generator' | 'ground' | 'kit' | 'flowers' | 'sprays' | 'material' | 'palette' | 'surface' | 'density' | 'sway'>;
 
 export const STYLES = {
   /** The look of the reference page: one cobalt ink, tended margins. */
@@ -38,6 +38,8 @@ export const STYLES = {
   boardingPass: { kit: 'travel', material: 'gouache', palette: 'boarding', surface: 'paper', density: 0.7, sway: 0.7 },
   /** Theme 05 Impasto: thick short brush strokes swirling into suns. */
   impasto: { generator: 'flow', material: 'gouache', palette: 'impasto', surface: 'canvas' },
+  /** Themes 04 Songjeong Swell and 23 Boracay: layered sea, white crests, a foam shore and sand. */
+  swell: { generator: 'band', material: 'gouache', palette: 'sea', surface: 'cream', ground: 0.22 },
 } as const satisfies Record<string, StyleOptions>;
 
 export type StyleName = keyof typeof STYLES;

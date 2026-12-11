@@ -12,7 +12,8 @@ export type PartKind = 'petal' | 'sepal' | 'leaf' | 'stem' | 'disc' | 'floret' |
  * `line` as a stem (a thin open ribbon), `dot` as a floret (a small flat mark). Plant parts leave it
  * out and are painted by `kind` as before.
  */
-export type PartRole = 'body' | 'line' | 'dot';
+/** `area` is a large flat shape, such as a band of sea: one wash, no petal light. */
+export type PartRole = 'body' | 'line' | 'dot' | 'area';
 
 /** Which palette ink paints a part. */
 export type Ink = 'bloom' | 'heart' | 'leaf' | 'stem' | 'gold';
@@ -44,6 +45,11 @@ export interface Part {
   widths?: readonly [number, number];
   /** Corners stay corners: the outline is drawn as straight segments, not a smooth curve. */
   sharp?: boolean;
+  /**
+   * For an area: the stretches of its outline that are real edges, to be stroked by materials
+   * that outline areas. Left out, the whole outline is. A tile's cut edge is not a real edge.
+   */
+  strokes?: readonly (readonly Pt[])[];
 }
 
 export function mapPart(p: Part, fn: (pts: readonly Pt[]) => Pt[]): Part {
@@ -56,5 +62,6 @@ export function mapPart(p: Part, fn: (pts: readonly Pt[]) => Pt[]): Part {
     rib: p.rib ? fn(p.rib) : undefined,
     eye: p.eye ? fn([p.eye])[0] : undefined,
     cluster: p.cluster?.map(fn),
+    ...(p.strokes ? { strokes: p.strokes.map(fn) } : {}),
   };
 }

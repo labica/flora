@@ -18,10 +18,11 @@ import type { Kit } from './grow/kit.ts';
 import { travelKit } from './kits/travel.ts';
 
 import { flow } from './flow/flow.ts';
+import { band } from './band/band.ts';
 
 export const KIT_NAMES = ['botany', 'travel'] as const;
 export type KitName = (typeof KIT_NAMES)[number];
-export const GENERATOR_NAMES = ['grow', 'flow'] as const;
+export const GENERATOR_NAMES = ['grow', 'flow', 'band'] as const;
 export type GeneratorName = (typeof GENERATOR_NAMES)[number];
 import { rect } from './grow/region.ts';
 import type { Box, Region } from './grow/region.ts';
@@ -64,12 +65,16 @@ export interface FloraOptions {
    * How it is made. 'grow' (the default) grows stems and what the kit hangs on them. 'flow' lays
    * short brush strokes along a swirling direction field, as in an impasto painting; it ignores
    * `kit`, `plant`, `flowers`, `sprays`, `sway` and `bloomSize`, and takes its colours from the
-   * palette (bloom inks for sky, heart and gold for suns, leaf and stem for fields).
+   * palette (bloom inks for sky, heart and gold for suns, leaf and stem for fields). 'band' cuts
+   * the region into layered sea bands with wave edges, white crests and a foam shore line; it
+   * ignores the same options, and colours the bands with the bloom inks deep to light, the foam
+   * with heart and the sand with gold.
    */
   generator?: GeneratorName;
   /**
-   * Flow only: the share of the height, 0 to 0.8, painted from the bottom as a field of upright
-   * strokes, like the wheat under a swirling sky. Suns stay above it. 0 (the default) is all sky.
+   * Flow and band only: the share, 0 to 0.8, painted at the bottom as ground. Under flow it is a
+   * field of upright strokes, like the wheat under a swirling sky, and suns stay above it; under
+   * band it is the sand beyond the shore. 0 (the default) is none.
    */
   ground?: number;
   /** Flowers to use. 'invent' crosses catalogue species into new ones for this seed. */
@@ -147,12 +152,14 @@ export function flora(input: FloraOptions): Art {
   const generator = o.generator ?? 'grow';
   if (!(GENERATOR_NAMES as readonly string[]).includes(generator)) throw new Error(`flora: unknown generator "${generator}". Known: ${GENERATOR_NAMES.join(', ')}`);
   const flowing = generator === 'flow';
-  // Flow ignores the plant and the bloom size, so neither may change its scale or detail.
-  const region = o.region ?? (o.plant && !flowing ? rect(0, 0, width, height) : layout.region);
+  const banding = generator === 'band';
+  // Flow and band ignore the plant and the bloom size, so neither may change their scale or detail.
+  const growing = generator === 'grow';
+  const region = o.region ?? (o.plant && growing ? rect(0, 0, width, height) : layout.region);
   const [rx0, ry0, rx1, ry1] = region.bounds;
   const area = Math.max(1, (rx1 - rx0) * (ry1 - ry0));
   const baseUnit = clamp(Math.sqrt(area) / 7.5, 14, 170);
-  const unit = (flowing ? undefined : o.bloomSize) ?? baseUnit * (layout.scale ?? 1);
+  const unit = (growing ? o.bloomSize : undefined) ?? baseUnit * (layout.scale ?? 1);
   const detail = o.detail ?? (layout.emblem ? clamp(Math.min(width, height) / 160, 0.1, 1) : clamp(unit / 80, 0.25, 1));
 
   const kitRef = o.kit ?? 'botany';
@@ -162,7 +169,20 @@ export function flora(input: FloraOptions): Art {
 
   const keep = o.exclude ?? [];
   const forbid = keep.length ? (x: number, y: number): boolean => keep.some((b) => x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height) : undefined;
-  const growth = flowing
+  const growth = banding
+    ? band({
+        region,
+        rng: rng.fork('band'),
+        unit,
+        density: (o.density ?? 0.85) * (layout.density ?? 1),
+        variants: palette.blooms.length,
+        wrap: layout.wrap,
+        // Area outlines (lead, wire, ink, neon glow) are centred on a band's edge; keep them off the
+        // text too, by half the widest stroke the material draws round an area.
+        forbid: keep.length ? ((m: number) => (x: number, y: number): boolean => keep.some((b) => x > b.x - m && x < b.x + b.width + m && y > b.y - m && y < b.y + b.height + m))(material.name === 'neon' ? 3.5 : 1.5) : undefined,
+        ground: o.ground,
+      })
+    : flowing
     ? flow({
         region,
         rng: rng.fork('flow'),
@@ -215,7 +235,7 @@ export function flora(input: FloraOptions): Art {
   // Ids must differ between ornaments inlined on one page, even with the same seed.
   const idKey: unknown[] = [seed, o.style, composition, material.name, palette, surface.name, width, height, o.density, o.flowers, o.exclude, o.thickness, unit, detail];
   // Only a non-default kit joins the key, so existing ids stay as they were.
-  if (flowing) idKey.push('flow', ...(o.ground ? [o.ground] : []));
+  if (!growing) idKey.push(generator, ...(o.ground ? [o.ground] : []));
   else if (kit.name !== 'botany') idKey.push(kit.name);
   const idPrefix = `fl${hashString(JSON.stringify(idKey)).toString(36)}-`;
   const lastBorn = Math.max(1, ...growth.elements.map((e) => e.born));
@@ -249,6 +269,10 @@ export function flora(input: FloraOptions): Art {
           out.push(...grown.flatMap((part, i) => painter(part, `${it.e.id}.${it.copy}.${i}`)));
         } else if (it.e.type === 'stem') {
           out.push(...it.e.parts.flatMap((part, i) => painter(growingStem(part, t), `${it.e.id}.${it.copy}.${i}`)));
+        } else if (it.e.type === 'band' || it.e.type === 'wave') {
+          // Sea bands are large and wrap around text: scaling one from a corner could sweep it
+          // over the text, so bands and their crests fade in where they lie.
+          out.push({ op: 'group', ops: it.ops, opacity: smoothstep(0, 1, t) });
         } else {
           out.push(scaled(it.ops, it.e.origin, smoothstep(0, 1, t)));
         }

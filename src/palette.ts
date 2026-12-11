@@ -28,6 +28,8 @@ export const PALETTES = {
   /** Theme 14 Boarding Pass: airline blue and navy, stamp orange, tropical teal, boarding-strip yellow. */
   boarding: { blooms: ['#0B5EBF', '#12305C', '#B8400E'], leaf: '#0B6E63', stem: '#586273', heart: '#F2B705', gold: '#F2B705' },
   /** Theme 05 Impasto: cobalt and pale sky, sun yellow and ochre rings, viridian and wheat fields. */
+  /** Themes 04 Songjeong Swell and 23 Boracay: deep blue to teal to mint, white foam, sand. */
+  sea: { blooms: ['#0A6CA8', '#16A9BE', '#7FDCCF'], leaf: '#2F6B45', stem: '#5B7F95', heart: '#FFFFFF', gold: '#E9CF9C' },
   impasto: { blooms: ['#2347A0', '#5A86CF', '#A9C6E6'], leaf: '#1F7A4E', stem: '#C98A12', heart: '#F2CB4E', gold: '#E0A91E' },
 } as const satisfies Record<string, Palette>;
 

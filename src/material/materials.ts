@@ -491,7 +491,62 @@ const neon: Material = {
   },
 };
 
-export const MATERIALS = { watercolor, gouache, ink, engraving, gilt, stainedGlass, cloisonne, najeon, embroidery, papercut, riso, celadon, neon } as const satisfies Record<string, Material>;
+// ---------------------------------------------------------------- areas
+
+/**
+ * How each material lays a large area (`role: 'area'`, a band of sea): the petal treatments —
+ * inner light, veins, stitch blocks — would show as big stray shapes at that size, so an area gets
+ * one wash in the material's own manner. Every other part goes to the material untouched.
+ */
+type AreaWay = 'wash' | 'flat' | 'outline' | 'lead' | 'wire' | 'glow' | 'print';
+
+function area(p: Part, c: PaintContext, way: AreaWay): DrawOp[] {
+  const ramp = rampFor(p, c);
+  const t = clamp(0.38 - p.shade * 0.14, 0.02, 0.95);
+  const shape = [poly(p.outline, !p.sharp)];
+  // What gets outlined: the real edges when the part names them, else the whole outline.
+  const edge = p.strokes ? p.strokes.map((l) => line(l, !p.sharp)) : shape;
+  switch (way) {
+    case 'wash':
+      return [{ op: 'fill', subs: shape, paint: gradient(p, [[0, ramp(t - 0.06)], [1, ramp(t + 0.08)]]) }];
+    case 'outline':
+      return [{ op: 'stroke', subs: edge, paint: ramp(0.12), width: 0.9 }];
+    case 'lead':
+      return [{ op: 'fill', subs: shape, paint: relight(ramp(t), 0.02, 1.4) }, { op: 'stroke', subs: edge, paint: '#14151a', width: 2 }];
+    case 'wire':
+      return [{ op: 'fill', subs: shape, paint: ramp(t) }, { op: 'stroke', subs: edge, paint: '#d4b35a', width: 1.2 }];
+    case 'glow': {
+      const col = relight(ramp(0.5), 0.12, 1.6);
+      return [
+        { op: 'fill', subs: shape, paint: c.surface, opacity: 0.84 },
+        { op: 'stroke', subs: edge, paint: col, width: 6, opacity: 0.1, blend: 'screen' },
+        { op: 'stroke', subs: edge, paint: mixHex(col, '#ffffff', 0.72), width: 1 },
+      ];
+    }
+    case 'print':
+      return [{ op: 'fill', subs: shape, paint: ramp(t), blend: 'multiply' }];
+    default:
+      return [{ op: 'fill', subs: shape, paint: ramp(t) }];
+  }
+}
+
+const withAreas = (m: Material, way: AreaWay): Material => ({ ...m, paint: (p, c) => (p.role === 'area' ? area(p, c, way) : m.paint(p, c)) });
+
+export const MATERIALS = {
+  watercolor: withAreas(watercolor, 'wash'),
+  gouache: withAreas(gouache, 'flat'),
+  ink: withAreas(ink, 'outline'),
+  engraving: withAreas(engraving, 'outline'),
+  gilt: withAreas(gilt, 'flat'),
+  stainedGlass: withAreas(stainedGlass, 'lead'),
+  cloisonne: withAreas(cloisonne, 'wire'),
+  najeon: withAreas(najeon, 'flat'),
+  embroidery: withAreas(embroidery, 'flat'),
+  papercut: withAreas(papercut, 'flat'),
+  riso: withAreas(riso, 'print'),
+  celadon: withAreas(celadon, 'flat'),
+  neon: withAreas(neon, 'glow'),
+} as const satisfies Record<string, Material>;
 
 export type MaterialName = keyof typeof MATERIALS;
 export const MATERIAL_NAMES = Object.keys(MATERIALS) as MaterialName[];

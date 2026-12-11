@@ -13,7 +13,7 @@ Wong, Zongker, Salesin의 *Computer-Generated Floral Ornament* (SIGGRAPH 1998)�
 - **꽃 22종**: 하나의 3D 꽃잎 모델을 매개변수만 바꿔 씁니다. 장미, 모란, 무궁화, 연꽃, 튤립 등이며 정면과 측면 모두 나옵니다. 교배로 새 품종도 만듭니다.
 - **재질 13종**: 수채화, 구아슈, 펜화, 동판화, 금박, 스테인드글라스, 칠보, 나전칠기, 자수, 페이퍼컷, 리소 인쇄, 청자 상감, 네온.
 - **공간 16종**: 패널, 여백, 모서리, 액자, 머리글, 바닥글, 띠, 화환, 로제트, 타일, 아치, 꽃다발, 표본, 흩뿌림, 엠블럼. 임의의 영역도 넣을 수 있습니다.
-- **스타일 17종**: 위 요소를 묶은 조합입니다. `delft`, `morris`, `minhwa`, `najeon`, `goryeo`, `risograph` 등. `boardingPass`는 꽃 대신 비행기가 자라고, `impasto`는 붓터치로 채웁니다.
+- **스타일 18종**: 위 요소를 묶은 조합입니다. `delft`, `morris`, `minhwa`, `najeon`, `goryeo`, `risograph` 등. `boardingPass`는 꽃 대신 비행기가 자라고, `impasto`는 붓터치로, `swell`은 바다 물결로 채웁니다.
 - **키트**: 꽃(`botany`) 말고 다른 문양도 같은 엔진으로 키웁니다. 지금은 항로 위 비행기·랜드마크·여행 소품(`travel`)이 있습니다.
 - **앱용 기능**: 같은 시드는 항상 같은 결과를 내고, 본문 영역을 피해서 자라며, SVG와 Canvas로 출력합니다. 웹 워커에서도 돌아가고, 성장 애니메이션을 지원합니다.
 
@@ -105,6 +105,15 @@ flora({ width: 800, height: 400, style: 'impasto', ground: 0.35 });          // 
 
 `ground`(0~0.8)를 주면 아래쪽 그만큼이 흔들리는 지평선 아래 세로로 선 붓질 밭이 되고, 해는 그 위 하늘에만 뜹니다.
 
+### 바다 (`band` 생성기)
+
+`generator: 'band'`는 영역을 짧은 쪽으로 잘라 깊은 바다부터 얕은 바다까지 띠를 겹칩니다. 띠 경계는 물결이고, 경계마다 흰 물마루가 반복되며, 해안선에는 흰 거품 줄이 생깁니다. `ground`를 주면 그만큼이 모래가 됩니다. 타일(`tile`)에서는 물결과 띠가 이음매 없이 이어집니다.
+
+```ts
+flora({ width: 800, height: 300, style: 'swell' });                            // 바다 + 거품 + 모래
+flora({ width: 800, height: 160, generator: 'band', composition: 'band', ground: 0 });  // 모래 없는 물결 띠
+```
+
 ## 구조
 
 두 단계로 나뉩니다. 먼저 기하를 키우고, 그다음 재질이 칠합니다. 논문의 핵심 구조이고, 그래서 어떤 꽃이든 어떤 재질로든 칠할 수 있습니다.
@@ -116,6 +125,7 @@ flora({ width: 800, height: 400, style: 'impasto', ground: 0.35 });          // 
 | `src/grow` | 영역, 빈 공간 장, 적응형 클립아트 엔진, 키트 계약(`kit.ts`) |
 | `src/kits` | 꽃이 아닌 키트 (`travel`) |
 | `src/flow` | 붓터치 생성기: 방향장과 붓질 |
+| `src/band` | 바다 생성기: 물결 띠, 물마루, 거품, 모래 |
 | `src/material` | `Part`를 그리기 명령으로 바꾸는 재질과 바탕 |
 | `src/scene` | SVG, Canvas 렌더러 |
 | `src/compose.ts`, `src/styles.ts` | 공간 배치, 스타일 조합 |
