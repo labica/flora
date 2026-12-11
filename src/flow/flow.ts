@@ -29,6 +29,8 @@ export interface FlowOptions {
   wrap?: FieldOptions;
   /** Points no dab may touch, such as text. */
   forbid?: (x: number, y: number) => boolean;
+  /** Share of the height, from the bottom, painted as a field of upright strokes like wheat. */
+  ground?: number;
 }
 
 interface Eddy {
@@ -44,6 +46,9 @@ const COATS = [
   { size: 1, gap: 0.62, keep: 1, tone: [0.36, 0.56] },
   { size: 0.7, gap: 0.8, keep: 0.4, tone: [0.56, 0.76] },
 ] as const;
+
+/** Wheat is mostly ochre, with gold and a few bright stalks. */
+const WHEAT: readonly Ink[] = ['stem', 'stem', 'gold', 'gold', 'heart'];
 
 export function flow(o: FlowOptions): Growth {
   const { region, rng, unit } = o;
@@ -69,9 +74,17 @@ export function flow(o: FlowOptions): Growth {
   const bend = waves(rng.fork('bend'), W, H, unit * 2.4, wrapX, wrapY);
   const hue = waves(rng.fork('hue'), W, H, unit * 1.8, wrapX, wrapY);
   const tint = waves(rng.fork('tint'), W, H, unit * 1.1, wrapX, wrapY);
-  const eddies = placeEddies(rng.fork('eddies'), region, inside, unit, W, H);
+  // The ground: below a wavering horizon the strokes stand up, leaning a little, like wheat.
+  // Nothing here draws from the rng unless a ground is asked for, so other output is unchanged.
+  const ground = clamp(o.ground ?? 0, 0, 0.8);
+  const swell = ground > 0 ? waves(rng.fork('ground'), W, H, unit * 2, wrapX, false) : undefined;
+  const inField = (x: number, y: number): boolean => !!swell && y > y1 - ground * H + swell(x, 0) * unit * 0.25;
+  // Suns stay in the sky, clear of the horizon.
+  const sky = swell ? (x: number, y: number): boolean => inside(x, y) && !inField(x, y + unit * 1.6) : inside;
+  const eddies = placeEddies(rng.fork('eddies'), region, sky, unit, W, H);
 
   const direction = (x: number, y: number): number => {
+    if (inField(x, y)) return -Math.PI / 2 + bend(x, y) * 0.3;
     const base = (ring ? Math.atan2(y - cy, x - cx) + Math.PI / 2 : axis) + bend(x, y) * 0.55;
     let vx = Math.cos(base);
     let vy = Math.sin(base);
@@ -117,10 +130,12 @@ export function flow(o: FlowOptions): Growth {
         const py = y + r.jit(gap * 0.45);
         if (!r.chance(coat.keep) || !inside(px, py)) continue;
         const a = direction(px, py) + r.jit(0.14);
-        const l = len * r.range(0.75, 1.25);
-        const hw = l * 0.13 * r.range(0.85, 1.15);
+        const wheat = inField(px, py);
+        // Wheat stalks are a little longer and thinner than sky strokes.
+        const l = len * r.range(0.75, 1.25) * (wheat ? 1.3 : 1);
+        const hw = (l * 0.13 * r.range(0.85, 1.15)) / (wheat ? 1.5 : 1);
         const bow = l * r.jit(0.06);
-        const { ink, variant } = inkAt(px, py);
+        const { ink, variant } = wheat ? { ink: r.pick(WHEAT), variant: 0 } : inkAt(px, py);
         // Suns are lit: their yellows sit high on the ramp, where darkening would turn them to mud.
         const lift = ink === 'heart' ? 0.12 : ink === 'gold' ? 0.05 : 0;
         const tone = Math.min(0.9, r.range(coat.tone[0], coat.tone[1]) + lift);

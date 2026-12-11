@@ -100,7 +100,10 @@ flora({ width: 800, height: 400, kit: 'travel', material: 'riso' });  // 재질�
 ```ts
 flora({ width: 800, height: 400, style: 'impasto' });                          // 붓터치 + 고흐 색 + 캔버스
 flora({ width: 800, height: 400, generator: 'flow', palette: 'cobalt', composition: 'frame' });
+flora({ width: 800, height: 400, style: 'impasto', ground: 0.35 });          // 아래 35%는 세로 붓질 밀밭
 ```
+
+`ground`(0~0.8)를 주면 아래쪽 그만큼이 흔들리는 지평선 아래 세로로 선 붓질 밭이 되고, 해는 그 위 하늘에만 뜹니다.
 
 ## 구조
 

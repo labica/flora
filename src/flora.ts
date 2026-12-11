@@ -67,6 +67,11 @@ export interface FloraOptions {
    * palette (bloom inks for sky, heart and gold for suns, leaf and stem for fields).
    */
   generator?: GeneratorName;
+  /**
+   * Flow only: the share of the height, 0 to 0.8, painted from the bottom as a field of upright
+   * strokes, like the wheat under a swirling sky. Suns stay above it. 0 (the default) is all sky.
+   */
+  ground?: number;
   /** Flowers to use. 'invent' crosses catalogue species into new ones for this seed. */
   flowers?: readonly FlowerRef[] | 'invent';
   sprays?: readonly SprayKind[];
@@ -167,6 +172,7 @@ export function flora(input: FloraOptions): Art {
         variants: palette.blooms.length,
         wrap: layout.wrap,
         forbid,
+        ground: o.ground,
       })
     : grow({
     region,
@@ -209,7 +215,7 @@ export function flora(input: FloraOptions): Art {
   // Ids must differ between ornaments inlined on one page, even with the same seed.
   const idKey: unknown[] = [seed, o.style, composition, material.name, palette, surface.name, width, height, o.density, o.flowers, o.exclude, o.thickness, unit, detail];
   // Only a non-default kit joins the key, so existing ids stay as they were.
-  if (flowing) idKey.push('flow');
+  if (flowing) idKey.push('flow', ...(o.ground ? [o.ground] : []));
   else if (kit.name !== 'botany') idKey.push(kit.name);
   const idPrefix = `fl${hashString(JSON.stringify(idKey)).toString(36)}-`;
   const lastBorn = Math.max(1, ...growth.elements.map((e) => e.born));

@@ -85,6 +85,29 @@ test('flow keeps clear of a keep-out smaller than a dab', () => {
   }
 });
 
+test('a ground paints upright strokes at the bottom and keeps the sky above', () => {
+  // Stroke angle from each polygon's long axis: its two farthest-apart points.
+  const tilt = (s: readonly Pt[]): number => {
+    let best = 0;
+    let at = 0;
+    for (const a of s) for (const b of s) {
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d > best) [best, at] = [d, Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]))];
+    }
+    return Math.min(at, Math.PI - at);
+  };
+  for (const seed of [1, 2, 3]) {
+    const art = flora({ width: 400, height: 400, seed, style: 'impasto', ground: 0.4 });
+    const all = shapes(art.scene.ops);
+    const centre = (s: readonly Pt[]): number => s.reduce((n, p) => n + p[1], 0) / s.length;
+    const low = all.filter((s) => centre(s) > 400 * 0.75);
+    assert.ok(low.length > 30, `seed ${seed}: ${low.length} strokes low down`);
+    const upright = low.filter((s) => tilt(s) > Math.PI / 4).length;
+    assert.ok(upright / low.length > 0.85, `seed ${seed}: ${upright} of ${low.length} low strokes stand up`);
+    assert.notEqual(art.toSVG(), flora({ width: 400, height: 400, seed, style: 'impasto' }).toSVG());
+  }
+});
+
 test('flow ignores plant and bloomSize', () => {
   const base = { width: 300, height: 300, seed: 1, composition: 'corner', generator: 'flow' } as const;
   const plain = flora(base).toSVG();
