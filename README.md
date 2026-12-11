@@ -13,7 +13,7 @@ Wong, Zongker, Salesin의 *Computer-Generated Floral Ornament* (SIGGRAPH 1998)�
 - **꽃 22종**: 하나의 3D 꽃잎 모델을 매개변수만 바꿔 씁니다. 장미, 모란, 무궁화, 연꽃, 튤립 등이며 정면과 측면 모두 나옵니다. 교배로 새 품종도 만듭니다.
 - **재질 13종**: 수채화, 구아슈, 펜화, 동판화, 금박, 스테인드글라스, 칠보, 나전칠기, 자수, 페이퍼컷, 리소 인쇄, 청자 상감, 네온.
 - **공간 16종**: 패널, 여백, 모서리, 액자, 머리글, 바닥글, 띠, 화환, 로제트, 타일, 아치, 꽃다발, 표본, 흩뿌림, 엠블럼. 임의의 영역도 넣을 수 있습니다.
-- **스타일 16종**: 위 요소를 묶은 조합입니다. `delft`, `morris`, `minhwa`, `najeon`, `goryeo`, `risograph` 등. `boardingPass`는 꽃 대신 비행기가 자랍니다.
+- **스타일 17종**: 위 요소를 묶은 조합입니다. `delft`, `morris`, `minhwa`, `najeon`, `goryeo`, `risograph` 등. `boardingPass`는 꽃 대신 비행기가 자라고, `impasto`는 붓터치로 채웁니다.
 - **키트**: 꽃(`botany`) 말고 다른 문양도 같은 엔진으로 키웁니다. 지금은 항로 위 비행기·랜드마크·여행 소품(`travel`)이 있습니다.
 - **앱용 기능**: 같은 시드는 항상 같은 결과를 내고, 본문 영역을 피해서 자라며, SVG와 Canvas로 출력합니다. 웹 워커에서도 돌아가고, 성장 애니메이션을 지원합니다.
 
@@ -93,6 +93,15 @@ flora({ width: 800, height: 400, kit: 'travel', material: 'riso' });  // 재질�
 
 `Kit`도 일반 객체입니다. 줄기(`stem`), 주인공(`hero`), 줄기 옆 조각(`side`), 곁가지(`spray`), 채움(`filler`)을 만드는 함수를 주면 됩니다. 꽃이 아닌 부품은 `kind: 'motif'`에 `role`(`body`, `line`, `dot`)을 달아 재질이 꽃잎, 줄기, 점처럼 칠하게 합니다. 범용화 계획은 [docs/GENERALIZE.md](docs/GENERALIZE.md)에 있습니다.
 
+### 붓터치 (`flow` 생성기)
+
+`generator: 'flow'`는 줄기를 키우지 않고, 영역 전체에 소용돌이 방향장을 깔고 그 결을 따라 짧은 붓질을 빽빽이 얹습니다. 큰 붓질을 먼저, 작고 밝은 붓질을 나중에 칠합니다. 소용돌이는 노란 고리(해)가 되고, 나머지는 하늘(꽃 색)과 들판(잎·줄기 색)이 됩니다. 배치, 제외 영역, 재질, 애니메이션은 그대로 씁니다.
+
+```ts
+flora({ width: 800, height: 400, style: 'impasto' });                          // 붓터치 + 고흐 색 + 캔버스
+flora({ width: 800, height: 400, generator: 'flow', palette: 'cobalt', composition: 'frame' });
+```
+
 ## 구조
 
 두 단계로 나뉩니다. 먼저 기하를 키우고, 그다음 재질이 칠합니다. 논문의 핵심 구조이고, 그래서 어떤 꽃이든 어떤 재질로든 칠할 수 있습니다.
@@ -103,6 +112,7 @@ flora({ width: 800, height: 400, kit: 'travel', material: 'riso' });  // 재질�
 | `src/botany` | 꽃, 잎, 꽃차례. 결과는 재질과 무관한 `Part` |
 | `src/grow` | 영역, 빈 공간 장, 적응형 클립아트 엔진, 키트 계약(`kit.ts`) |
 | `src/kits` | 꽃이 아닌 키트 (`travel`) |
+| `src/flow` | 붓터치 생성기: 방향장과 붓질 |
 | `src/material` | `Part`를 그리기 명령으로 바꾸는 재질과 바탕 |
 | `src/scene` | SVG, Canvas 렌더러 |
 | `src/compose.ts`, `src/styles.ts` | 공간 배치, 스타일 조합 |

@@ -1,11 +1,17 @@
-/** A contact sheet for one kit across layouts and materials. Usage: kitsheet.ts [kit] [seed]. Writes demo/out/kit-<kit>.html. */
+/**
+ * A contact sheet for one kit, or the flow generator, across layouts and materials.
+ * Usage: kitsheet.ts [kit|flow] [seed]. Writes demo/out/kit-<kit>.html.
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { flora } from '../src/flora.ts';
 import type { FloraOptions, KitName } from '../src/flora.ts';
 
-const kit = (process.argv[2] ?? 'travel') as KitName;
+const kit = (process.argv[2] ?? 'travel') as KitName | 'flow';
 const seed = process.argv[3] ?? 11;
-const base: FloraOptions = { width: 0, height: 0, kit, palette: 'boarding', material: 'gouache', surface: 'paper', density: 0.7, sway: 0.7 };
+const base: FloraOptions =
+  kit === 'flow'
+    ? { width: 0, height: 0, style: 'impasto' }
+    : { width: 0, height: 0, kit, palette: 'boarding', material: 'gouache', surface: 'paper', density: 0.7, sway: 0.7 };
 const set: [string, Partial<FloraOptions>][] = [
   ['panel', { composition: 'panel', width: 420, height: 520 }],
   ['corner', { composition: 'corner', width: 420, height: 420 }],
@@ -22,7 +28,8 @@ const set: [string, Partial<FloraOptions>][] = [
 ];
 // Every hero once, by index, for checking shapes by eye.
 const lineup = Array.from({ length: 14 }, (_, i) => ({ at: [70 + (i % 7) * 120, 90 + Math.floor(i / 7) * 150] as [number, number], radius: 50, facing: -Math.PI / 2, flower: i, variant: i % 3 }));
-set.unshift(['heroes', { width: 860, height: 320, plant: { stems: [], blooms: lineup } }]);
+if (kit === 'travel') set.unshift(['heroes', { width: 860, height: 320, plant: { stems: [], blooms: lineup } }]);
+if (kit === 'flow') set.push(['tile', { composition: 'tile', width: 300, height: 300 }], ['rosette', { composition: 'rosette', width: 420, height: 420 }], ['embroidery', { composition: 'panel', width: 420, height: 420, material: 'embroidery' }]);
 let html = '<!doctype html><body style="margin:12px;background:#ddd;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;width:1740px">';
 for (const [label, o] of set) {
   const art = flora({ ...base, seed, ...o } as FloraOptions);

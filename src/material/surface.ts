@@ -7,6 +7,8 @@ export const SURFACES = {
   ivory: { name: 'ivory', background: '#f5efe0', base: '#f5efe0' },
   cream: { name: 'cream', background: '#f3e8d2', base: '#f3e8d2' },
   linen: { name: 'linen', background: '#e9e2d3', base: '#e9e2d3' },
+  /** A primed canvas, warm yellow (theme 05). */
+  canvas: { name: 'canvas', background: '#f6e7a8', base: '#f6e7a8' },
   celadon: {
     name: 'celadon',
     background: { type: 'linear', from: [0, 0], to: [0, 900], stops: [{ at: 0, color: '#c0cfbd' }, { at: 1, color: '#a3b8a9' }] },

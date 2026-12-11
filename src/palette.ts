@@ -27,6 +27,8 @@ export const PALETTES = {
   mono: { blooms: ['#1f2937', '#374151', '#6b7280'], leaf: '#111827', stem: '#111827', heart: '#111827', gold: '#4b5563' },
   /** Theme 14 Boarding Pass: airline blue and navy, stamp orange, tropical teal, boarding-strip yellow. */
   boarding: { blooms: ['#0B5EBF', '#12305C', '#B8400E'], leaf: '#0B6E63', stem: '#586273', heart: '#F2B705', gold: '#F2B705' },
+  /** Theme 05 Impasto: cobalt and pale sky, sun yellow and ochre rings, viridian and wheat fields. */
+  impasto: { blooms: ['#2347A0', '#5A86CF', '#A9C6E6'], leaf: '#1F7A4E', stem: '#C98A12', heart: '#F2CB4E', gold: '#E0A91E' },
 } as const satisfies Record<string, Palette>;
 
 export type PaletteName = keyof typeof PALETTES;

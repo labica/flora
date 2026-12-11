@@ -25,7 +25,8 @@ export const LAYER = { ghost: 0, stem: 1, leaf: 2, spray: 3, bloom: 4 } as const
 
 export interface Element {
   id: number;
-  type: 'stem' | 'leaf' | 'bloom' | 'spray' | 'bud' | 'tendril';
+  /** `dab` is a brush stroke laid by the flow generator. */
+  type: 'stem' | 'leaf' | 'bloom' | 'spray' | 'bud' | 'tendril' | 'dab';
   layer: number;
   parts: Part[];
   /** Growth order; 0 first. The animation replays it. */
