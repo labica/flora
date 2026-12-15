@@ -24,7 +24,7 @@ export const KIT_NAMES = ['botany', 'travel'] as const;
 export type KitName = (typeof KIT_NAMES)[number];
 export const GENERATOR_NAMES = ['grow', 'flow', 'band'] as const;
 export type GeneratorName = (typeof GENERATOR_NAMES)[number];
-import { rect } from './grow/region.ts';
+import { insideAny, rect } from './grow/region.ts';
 import type { Box, Region } from './grow/region.ts';
 import { MATERIAL_NAMES, resolveMaterial } from './material/materials.ts';
 import type { MaterialRef } from './material/materials.ts';
@@ -168,7 +168,7 @@ export function flora(input: FloraOptions): Art {
   const kit: Kit = typeof kitRef === 'object' ? kitRef : kitRef === 'travel' ? travelKit(kitContext) : botanyKit(chooseFlowers(o, rng), o.sprays ?? SPRAY_NAMES.slice(0, 4), kitContext);
 
   const keep = o.exclude ?? [];
-  const forbid = keep.length ? (x: number, y: number): boolean => keep.some((b) => x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height) : undefined;
+  const forbid = keep.length ? insideAny(keep) : undefined;
   const growth = banding
     ? band({
         region,
@@ -179,7 +179,7 @@ export function flora(input: FloraOptions): Art {
         wrap: layout.wrap,
         // Area outlines (lead, wire, ink, neon glow) are centred on a band's edge; keep them off the
         // text too, by half the widest stroke the material draws round an area.
-        forbid: keep.length ? ((m: number) => (x: number, y: number): boolean => keep.some((b) => x > b.x - m && x < b.x + b.width + m && y > b.y - m && y < b.y + b.height + m))(material.name === 'neon' ? 3.5 : 1.5) : undefined,
+        forbid: keep.length ? insideAny(keep, material.name === 'neon' ? 3.5 : 1.5) : undefined,
         ground: o.ground,
       })
     : flowing

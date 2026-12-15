@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { MATERIAL_NAMES, STYLE_NAMES, flora, identity, lineBoxes } from '../src/index.ts';
 import type { CompositionName, FloraOptions } from '../src/index.ts';
+import { mindMap } from '../scripts/mindmap.ts';
 
 const COMPOSITIONS: CompositionName[] = ['panel', 'margin', 'marginRight', 'corner', 'frame', 'header', 'footer', 'band', 'wreath', 'rosette', 'tile', 'arch', 'bouquet', 'specimen', 'scatter', 'emblem'];
 
@@ -47,6 +48,14 @@ function cases(): Record<string, FloraOptions> {
     for (const composition of ['tile', 'band'] as const)
       out[`${generator} ${composition}`] = { width: 360, height: 260, seed: 11, generator, composition, ground: 0.25, exclude: [{ x: 120, y: 80, width: 120, height: 90 }] };
   out['grow tile exclude'] = { width: 360, height: 260, seed: 11, composition: 'tile', exclude: [{ x: 120, y: 80, width: 120, height: 90 }] };
+  // Many keep-out boxes (one per line or label) and a large planted tree: the indexed paths.
+  const lines = lineBoxes(Array.from({ length: 24 }, (_, i) => ({ x: 60 + (i % 3) * 10, y: 30 + i * 22, width: 300 - ((i * 37) % 140), height: 16 })));
+  out['many lines'] = { width: 560, height: 600, seed: 12, exclude: lines };
+  out['many lines swell'] = { width: 560, height: 600, seed: 12, style: 'swell', exclude: lines };
+  out['many lines impasto'] = { width: 560, height: 600, seed: 12, style: 'impasto', exclude: lines };
+  const map = mindMap(40, 900, 640);
+  out['mind map'] = { width: 900, height: 640, seed: 'mindmap', plant: map.plant, exclude: map.exclude };
+  out['mind map sketch'] = { width: 900, height: 640, seed: 'mindmap', style: 'sketch', plant: map.plant, exclude: map.exclude };
   return out;
 }
 

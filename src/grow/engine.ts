@@ -117,12 +117,105 @@ interface StemPoint {
   used: number;
 }
 
+/**
+ * Stem points bucketed on a square grid, so the nearest stem or the stems within reach are found
+ * without scanning them all. Queries give exactly what a scan in insertion order would: the same
+ * distances, ties to the earlier point, and candidates in insertion order. Where a query would
+ * visit more cells than there are points, it scans instead.
+ */
+class StemIndex {
+  private readonly size: number;
+  private readonly cells = new Map<number, number[]>();
+  private i0 = Infinity;
+  private i1 = -Infinity;
+  private j0 = Infinity;
+  private j1 = -Infinity;
+  constructor(size: number) {
+    this.size = size;
+  }
+
+  private static key(i: number, j: number): number {
+    return (i + 1048576) * 2097152 + (j + 1048576);
+  }
+
+  add(p: Pt, index: number): void {
+    const i = Math.floor(p[0] / this.size);
+    const j = Math.floor(p[1] / this.size);
+    if (!Number.isFinite(i) || !Number.isFinite(j) || Math.abs(i) >= 1048576 || Math.abs(j) >= 1048576) {
+      // Unplaceable: make every query scan.
+      this.i0 = -Infinity;
+      return;
+    }
+    const k = StemIndex.key(i, j);
+    const bucket = this.cells.get(k);
+    if (bucket) bucket.push(index);
+    else this.cells.set(k, [index]);
+    if (i < this.i0) this.i0 = i;
+    if (i > this.i1) this.i1 = i;
+    if (j < this.j0) this.j0 = j;
+    if (j > this.j1) this.j1 = j;
+  }
+
+  /** Index of the nearest point (first of equals), or -1 to say: scan. */
+  nearest(c: Pt, pts: readonly StemPoint[]): number {
+    if (!Number.isFinite(this.i0)) return -1;
+    const G = this.size;
+    const ci = Math.floor(c[0] / G);
+    const cj = Math.floor(c[1] / G);
+    if (!Number.isFinite(ci) || !Number.isFinite(cj)) return -1;
+    const maxK = Math.max(ci - this.i0, this.i1 - ci, cj - this.j0, this.j1 - cj);
+    let best = -1;
+    let bd = Infinity;
+    let visited = 0;
+    for (let k = 0; k <= maxK; k++) {
+      // Every point k cells out lies at least (k - 1) cells away.
+      if (k >= 2 && (k - 1) * G > bd * (1 + 1e-9) + 1e-9) break;
+      visited += k === 0 ? 1 : 8 * k;
+      if (visited > pts.length + 64) return -1;
+      for (let j = cj - k; j <= cj + k; j++) {
+        const edge = j === cj - k || j === cj + k;
+        for (let i = ci - k; i <= ci + k; i += edge || k === 0 ? 1 : 2 * k) {
+          const bucket = this.cells.get(StemIndex.key(i, j));
+          if (!bucket) continue;
+          for (const idx of bucket) {
+            const d = dist(pts[idx]!.p, c);
+            if (d < bd || (d === bd && idx < best)) {
+              bd = d;
+              best = idx;
+            }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Indices of every point that may lie within `R`, in insertion order; undefined to say: scan. */
+  within(c: Pt, R: number, count: number): number[] | undefined {
+    if (!Number.isFinite(this.i0) || !(R < Infinity)) return undefined;
+    const G = this.size;
+    const a0 = Math.max(this.i0, Math.floor((c[0] - R) / G));
+    const a1 = Math.min(this.i1, Math.floor((c[0] + R) / G));
+    const b0 = Math.max(this.j0, Math.floor((c[1] - R) / G));
+    const b1 = Math.min(this.j1, Math.floor((c[1] + R) / G));
+    if (!(a1 >= a0 && b1 >= b0)) return Number.isFinite(a0 + a1 + b0 + b1) ? [] : undefined;
+    if ((a1 - a0 + 1) * (b1 - b0 + 1) > count + 64) return undefined;
+    const out: number[] = [];
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) {
+      const bucket = this.cells.get(StemIndex.key(i, j));
+      if (bucket) for (const idx of bucket) out.push(idx);
+    }
+    return out.sort((x, y) => x - y);
+  }
+}
+
 class Grower {
   readonly o: GrowOptions;
   readonly field: Field;
   readonly rng: Rng;
   readonly elements: Element[] = [];
   readonly stems: StemPoint[] = [];
+  private readonly stemIndex: StemIndex;
   readonly excluded: Circle[] = [];
   readonly kit: Kit;
   readonly reachLimit: number;
@@ -140,6 +233,7 @@ class Grower {
     this.kit = o.kit;
     o.kit.reset?.();
     this.reachLimit = o.unit * 3.2;
+    this.stemIndex = new StemIndex(Math.max(1, o.unit));
   }
 
   /** True when no part reaches a forbidden point. */
@@ -186,6 +280,7 @@ class Grower {
       last = p;
       const a = line[Math.max(0, i - 1)]!;
       const b = line[Math.min(n - 1, i + 1)]!;
+      this.stemIndex.add(p, this.stems.length);
       this.stems.push({ p, tangent: Math.atan2(b[1] - a[1], b[0] - a[0]), width: lerp(w0, w1, i / Math.max(1, n - 1)), element, used: 0 });
       this.field.markReach(p, this.reachLimit);
     }
@@ -250,7 +345,11 @@ class Grower {
   /** Joins a point to the nearest stem with a curve that leaves along the stem. */
   branchTo(target: Pt, arrive: number, reachMax: number): { line: Pt[]; from: StemPoint } | null {
     const { o, field } = this;
-    const near = this.stems
+    // Only stems within reach survive the filter, so the rest need not be measured; the candidates
+    // keep insertion order, so the stable sort ranks them as before.
+    const idx = this.stemIndex.within(target, reachMax, this.stems.length);
+    const pool = idx ? idx.map((i) => this.stems[i]!) : this.stems;
+    const near = pool
       .map((s) => ({ s, d: dist(s.p, target) }))
       .filter((c) => c.d > o.unit * 0.14 && c.d < reachMax)
       .sort((a, b) => a.d + a.s.used * o.unit - b.d - b.s.used * o.unit)
@@ -335,6 +434,9 @@ class Grower {
   }
 
   nearestStem(c: Pt): StemPoint | null {
+    if (!this.stems.length) return null;
+    const hit = this.stemIndex.nearest(c, this.stems);
+    if (hit >= 0) return this.stems[hit]!;
     let best: StemPoint | null = null;
     let bd = Infinity;
     for (const s of this.stems) {

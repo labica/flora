@@ -1,5 +1,5 @@
 /** Leaves: a curved midrib, an edge function, and side veins that follow the blade. */
-import { TAU, circlePoly, clamp, hermite, lerp, pointAt, polar, ribbon, smoothstep } from '../core/geom.ts';
+import { TAU, circlePoly, clamp, hermite, lerp, pointAt, pointsAt, polar, ribbon, smoothstep } from '../core/geom.ts';
 import type { Pt } from '../core/geom.ts';
 import { noise1 } from '../core/rng.ts';
 import type { Rng } from '../core/rng.ts';
@@ -43,10 +43,14 @@ export function simpleLeaf(rng: Rng, base: Pt, angle: number, length: number, ki
   const R = blade(fine, -1).reverse();
   const veins: Pt[][] = [];
   const count = length < 18 ? 0 : Math.max(3, Math.round(3 + length / 34));
+  // Where each vein leaves the rib, found in one walk along it.
+  const ts: number[] = [];
+  for (let i = 1; i <= count; i++) for (const s of [1, -1]) ts.push(lerp(0.1, 0.78, i / count) + (s > 0 ? 0 : 0.02));
+  const at = pointsAt(rib, ts);
   for (let i = 1; i <= count; i++) {
     const t = lerp(0.1, 0.78, i / count);
     for (const s of [1, -1]) {
-      const { p, angle: a } = pointAt(rib, t + (s > 0 ? 0 : 0.02));
+      const { p, angle: a } = at[(i - 1) * 2 + (s > 0 ? 0 : 1)]!;
       const reach = W * edge(t + 0.08, seed + s) * 0.92 * (s > 0 ? 1 : 0.92);
       const out = a + s * 0.95;
       const end = polar(p, out, reach * 1.25);
@@ -68,9 +72,9 @@ export function simpleLeaf(rng: Rng, base: Pt, angle: number, length: number, ki
 }
 
 function pointsAlong(line: readonly Pt[], n: number): Pt[] {
-  const out: Pt[] = [];
-  for (let i = 0; i <= n; i++) out.push(pointAt(line, i / n).p);
-  return out;
+  const ts: number[] = [];
+  for (let i = 0; i <= n; i++) ts.push(i / n);
+  return pointsAt(line, ts).map((q) => q.p);
 }
 
 function stalk(line: readonly Pt[], w: number): Part {
@@ -127,12 +131,19 @@ function pinnate(rng: Rng, base: Pt, angle: number, length: number, kind: 'fern'
   const rib = hermite(base, polar([0, 0], angle - curl * 0.5, length), polar(base, angle + curl * 0.4, length), polar([0, 0], angle + curl, length), 22);
   const parts: Part[] = [stalk(rib, Math.max(0.5, length * 0.012))];
   const n = kind === 'fern' ? Math.round(lerp(9, 15, clamp(length / 140, 0, 1))) : 7;
+  // Each pair's place on the rachis and its two leaflets' bases, found in one walk along it.
+  const ts: number[] = [];
   for (let i = 1; i <= n; i++) {
     const t = lerp(0.14, 0.97, i / n);
-    const { p, angle: a } = pointAt(rib, t);
+    ts.push(t, Math.min(1, t + 0), Math.min(1, t + 0.012));
+  }
+  const at = pointsAt(rib, ts);
+  for (let i = 1; i <= n; i++) {
+    const t = lerp(0.14, 0.97, i / n);
+    const { p, angle: a } = at[(i - 1) * 3]!;
     const size = length * (kind === 'fern' ? 0.34 : 0.3) * Math.sin(Math.PI * clamp(t * 0.92 + 0.08, 0, 1)) ** 0.8 + length * 0.03;
     for (const s of [1, -1]) {
-      const q = pointAt(rib, Math.min(1, t + (s > 0 ? 0 : 0.012))).p;
+      const q = at[(i - 1) * 3 + (s > 0 ? 1 : 2)]!.p;
       const lf = simpleLeaf(rng.fork(`${i}${s}`), q, a + s * (kind === 'fern' ? 1.0 : 0.72), size, kind === 'fern' ? 'lobed' : 'strap', kind === 'fern' ? 0.27 : 0.08);
       if (s > 0 || i < n) parts.push(lf);
     }

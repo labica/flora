@@ -44,25 +44,51 @@ export function lineLength(pts: readonly Pt[]): number {
 
 /** The point at arc-length fraction t, with the local direction. */
 export function pointAt(pts: readonly Pt[], t: number): { p: Pt; angle: number } {
-  const target = lineLength(pts) * clamp(t, 0, 1);
-  let run = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1]!;
-    const b = pts[i]!;
-    const d = dist(a, b);
-    if (run + d >= target && d > 0) return { p: mid(a, b, (target - run) / d), angle: angleOf(a, b) };
-    run += d;
-  }
+  return pointsAt(pts, [t])[0]!;
+}
+
+/**
+ * The points at several arc-length fractions, in one walk along the line. Each answer is what
+ * `pointAt` gives alone: the walk sums lengths in the same order and stops on the same test, and
+ * since the fractions rise, each search can carry on from where the last one stopped. Fractions
+ * that fall are looked up from the start again.
+ */
+export function pointsAt(pts: readonly Pt[], ts: readonly number[]): { p: Pt; angle: number }[] {
   const n = pts.length;
-  return { p: pts[n - 1]!, angle: n > 1 ? angleOf(pts[n - 2]!, pts[n - 1]!) : 0 };
+  const total = lineLength(pts);
+  const out: { p: Pt; angle: number }[] = [];
+  let i = 1;
+  let run = 0;
+  let last = -Infinity;
+  for (const t of ts) {
+    const target = total * clamp(t, 0, 1);
+    if (!(target >= last)) {
+      i = 1;
+      run = 0;
+    }
+    last = target;
+    let found: { p: Pt; angle: number } | undefined;
+    for (; i < n; i++) {
+      const a = pts[i - 1]!;
+      const b = pts[i]!;
+      const d = dist(a, b);
+      if (run + d >= target && d > 0) {
+        found = { p: mid(a, b, (target - run) / d), angle: angleOf(a, b) };
+        break;
+      }
+      run += d;
+    }
+    out.push(found ?? { p: pts[n - 1]!, angle: n > 1 ? angleOf(pts[n - 2]!, pts[n - 1]!) : 0 });
+  }
+  return out;
 }
 
 export function resample(pts: readonly Pt[], step: number): Pt[] {
   const len = lineLength(pts);
   const n = Math.max(2, Math.ceil(len / step));
-  const out: Pt[] = [];
-  for (let i = 0; i <= n; i++) out.push(pointAt(pts, i / n).p);
-  return out;
+  const ts: number[] = [];
+  for (let i = 0; i <= n; i++) ts.push(i / n);
+  return pointsAt(pts, ts).map((q) => q.p);
 }
 
 /** The first `t` of a polyline by length. */

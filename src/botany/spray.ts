@@ -1,5 +1,5 @@
 /** Inflorescences: many small flowers on one structure, what makes a garden read as plants. */
-import { TAU, clamp, hermite, lerp, pointAt, polar, ribbon } from '../core/geom.ts';
+import { TAU, clamp, hermite, lerp, pointsAt, polar, ribbon } from '../core/geom.ts';
 import type { Pt } from '../core/geom.ts';
 import type { Rng } from '../core/rng.ts';
 import { buildFlower } from './flower.ts';
@@ -90,9 +90,10 @@ export function buildSpray(kind: SprayKind, rng: Rng, base: Pt, angle: number, s
   } else if (kind === 'lavender' || kind === 'wheat') {
     out.push(twig(main, w));
     const n = kind === 'lavender' ? 22 : 16;
+    const at = along(main, n, (i) => lerp(0.42, 1, i / (n - 1)));
     for (let i = 0; i < n; i++) {
       const t = lerp(0.42, 1, i / (n - 1));
-      const { p, angle: a } = pointAt(main, t);
+      const { p, angle: a } = at[i]!;
       const s = i % 2 ? 1 : -1;
       const sz = size * (kind === 'lavender' ? 0.09 : 0.12) * Math.sin(Math.PI * clamp((t - 0.38) / 0.66, 0, 1)) ** 0.5;
       const lf = simpleLeaf(rng.fork(i), p, a + s * (kind === 'lavender' ? 0.5 : 0.28), Math.max(sz, 1), 'ovate', kind === 'lavender' ? 0.42 : 0.26, variant);
@@ -107,9 +108,10 @@ export function buildSpray(kind: SprayKind, rng: Rng, base: Pt, angle: number, s
     const line = hermite(base, polar([0, 0], angle, size * 0.5), polar(base, Math.PI / 2, size), [rng.jit(size * 0.2), size], 20);
     out.push(twig(line, w * 0.7));
     const n = 30;
+    const at = along(line, n, (i) => lerp(0.06, 1, i / (n - 1)));
     for (let i = 0; i < n; i++) {
       const t = lerp(0.06, 1, i / (n - 1));
-      const { p } = pointAt(line, t);
+      const { p } = at[i]!;
       const s = i % 2 ? 1 : -1;
       const r = size * lerp(0.075, 0.018, t);
       const c: Pt = [p[0] + s * r * rng.range(0.7, 1.2), p[1]];
@@ -127,9 +129,9 @@ export function buildSpray(kind: SprayKind, rng: Rng, base: Pt, angle: number, s
   } else if (kind === 'berries') {
     out.push(twig(main, w));
     const n = rng.int(5, 8);
+    const at = along(main, n, (i) => lerp(0.35, 1, i / (n - 1)));
     for (let i = 0; i < n; i++) {
-      const t = lerp(0.35, 1, i / (n - 1));
-      const { p, angle: a } = pointAt(main, t);
+      const { p, angle: a } = at[i]!;
       const s = i % 2 ? 1 : -1;
       const q = polar(p, a + s * 0.8, size * 0.13);
       out.push(twig([p, q], w * 0.45));
@@ -139,14 +141,20 @@ export function buildSpray(kind: SprayKind, rng: Rng, base: Pt, angle: number, s
   } else {
     out.push(twig(main, w));
     const n = 12;
+    const at = along(main, n, (i) => lerp(0.2, 1, (i + 1) / n));
     for (let i = 1; i <= n; i++) {
       const t = lerp(0.2, 1, i / n);
-      const { p, angle: a } = pointAt(main, t);
+      const { p, angle: a } = at[i - 1]!;
       for (const s of [1, -1]) out.push(simpleLeaf(rng.fork(`${i}${s}`), p, a + s * 1.05, size * 0.26 * (1 - 0.72 * t), 'lobed', 0.26));
     }
   }
   if (kind === 'cyme' && rng.chance(0.5)) out.push(...bud(rng.fork('b'), base, angle + 0.9, size * 0.14, variant));
   return out;
+}
+
+/** The points at fractions t(0) … t(n - 1) along a line, in one walk. */
+function along(line: readonly Pt[], n: number, t: (i: number) => number): ReturnType<typeof pointsAt> {
+  return pointsAt(line, Array.from({ length: n }, (_, i) => t(i)));
 }
 
 export const SPRAY_NAMES: readonly SprayKind[] = ['cyme', 'umbel', 'gypsophila', 'lavender', 'wisteria', 'hydrangea', 'berries', 'wheat', 'fern'];
