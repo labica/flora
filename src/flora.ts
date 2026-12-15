@@ -239,6 +239,19 @@ export function flora(input: FloraOptions): Art {
   else if (kit.name !== 'botany') idKey.push(kit.name);
   const idPrefix = `fl${hashString(JSON.stringify(idKey)).toString(36)}-`;
   const lastBorn = Math.max(1, ...growth.elements.map((e) => e.born));
+  // The last SVG and data URL made, per options: a page often asks for both, or for the same twice.
+  let svgKey: string | undefined;
+  let svgText = '';
+  let urlText: string | undefined;
+  const svgFor = (opts?: SvgOptions): string => {
+    const key = JSON.stringify(opts ?? {});
+    if (key !== svgKey) {
+      svgText = toSVG(scene, { idPrefix, ...opts });
+      svgKey = key;
+      urlText = undefined;
+    }
+    return svgText;
+  };
 
   const art: Art = {
     options: { ...o, width, height },
@@ -249,8 +262,11 @@ export function flora(input: FloraOptions): Art {
       emptiness: growth.field.emptiness(unit * 0.3),
       ops: count(ops),
     },
-    toSVG: (opts) => toSVG(scene, { idPrefix, ...opts }),
-    toDataURL: (opts) => svgDataURL(toSVG(scene, { idPrefix, ...opts })),
+    toSVG: svgFor,
+    toDataURL(opts) {
+      const svg = svgFor(opts);
+      return (urlText ??= svgDataURL(svg));
+    },
     draw: (ctx) => drawScene(ctx, scene),
     frame(progress) {
       const p = clamp(progress, 0, 1);

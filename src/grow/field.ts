@@ -155,22 +155,36 @@ export class Field {
     return l < 1e-6 ? [0, 0] : [dx / l, dy / l];
   }
 
-  private forNear(x: number, y: number, R: number, fn: (index: number, d: number) => void): void {
-    const copiesX = this.wrapX ? [-this.width, 0, this.width] : [0];
-    const copiesY = this.wrapY ? [-this.height, 0, this.height] : [0];
-    for (const ox of copiesX) {
-      for (const oy of copiesY) {
-        const cx = x + ox;
-        const cy = y + oy;
-        const i0 = Math.max(0, Math.floor((cx - R - this.x0) / this.cell));
-        const i1 = Math.min(this.cols - 1, Math.ceil((cx + R - this.x0) / this.cell));
-        const j0 = Math.max(0, Math.floor((cy - R - this.y0) / this.cell));
-        const j1 = Math.min(this.rows - 1, Math.ceil((cy + R - this.y0) / this.cell));
+  /**
+   * Lowers `grid` to `distance - offset` wherever that is lower, over the cells within `R` of a
+   * point (and of its copies across wrapped seams). Most cells already hold a lower value, so a
+   * squared-distance test with a wide margin skips them; the rest are computed exactly as before,
+   * with `Math.hypot`, so the stored values do not change by a bit.
+   */
+  private lower(grid: Float32Array, x: number, y: number, R: number, offset: number): void {
+    const { cell, cols, x0, y0 } = this;
+    const nx = this.wrapX ? 3 : 1;
+    const ny = this.wrapY ? 3 : 1;
+    for (let a = 0; a < nx; a++) {
+      const cx = x + (nx === 1 ? 0 : (a - 1) * this.width);
+      const i0 = Math.max(0, Math.floor((cx - R - x0) / cell));
+      const i1 = Math.min(cols - 1, Math.ceil((cx + R - x0) / cell));
+      for (let b = 0; b < ny; b++) {
+        const cy = y + (ny === 1 ? 0 : (b - 1) * this.height);
+        const j0 = Math.max(0, Math.floor((cy - R - y0) / cell));
+        const j1 = Math.min(this.rows - 1, Math.ceil((cy + R - y0) / cell));
         for (let j = j0; j <= j1; j++) {
+          const dy = y0 + (j + 0.5) * cell - cy;
+          const dy2 = dy * dy;
+          const row = j * cols;
           for (let i = i0; i <= i1; i++) {
-            const px = this.x0 + (i + 0.5) * this.cell;
-            const py = this.y0 + (j + 0.5) * this.cell;
-            fn(j * this.cols + i, Math.hypot(px - cx, py - cy));
+            const k = row + i;
+            const t = grid[k]! + offset;
+            if (!(t > 0)) continue;
+            const dx = x0 + (i + 0.5) * cell - cx;
+            if (dx * dx + dy2 > t * t * 1.000001 + 1e-6) continue;
+            const v = Math.hypot(dx, dy) - offset;
+            if (v < grid[k]!) grid[k] = v;
           }
         }
       }
@@ -181,10 +195,7 @@ export class Field {
   stampDisc(x: number, y: number, r: number, soft = 0.85, influence?: number): void {
     const R = r * soft;
     const reach = influence ?? Math.max(this.width, this.height) * 0.35;
-    this.forNear(x, y, R + reach, (i, d) => {
-      const v = d - R;
-      if (v < this.free[i]!) this.free[i] = v;
-    });
+    this.lower(this.free, x, y, R + reach, R);
   }
 
   /** Records a line proxy of the given half-width. */
@@ -200,9 +211,7 @@ export class Field {
   }
 
   markReach(p: Pt, limit: number): void {
-    this.forNear(p[0], p[1], limit, (i, d) => {
-      if (d < this.reach[i]!) this.reach[i] = d;
-    });
+    this.lower(this.reach, p[0], p[1], limit, 0);
   }
 
   /** The largest empty circle within `reachLimit` of a stem, and not on the exclude list. */

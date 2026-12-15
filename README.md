@@ -134,8 +134,16 @@ flora({ width: 800, height: 160, generator: 'band', composition: 'band', ground:
 
 ## 성능 가이드
 
-- 비용은 대부분 그리기 명령 수에서 나옵니다. 640×760 기준 SVG는 0.5~1.6MB, gzip으로 0.1~0.4MB입니다. `npm run size`로 스타일별 크기를 볼 수 있습니다.
-- `art.toSVG({ tolerance: 0.2 })`처럼 허용 오차를 올리면 더 작아지지만 작은 차이가 보이기 시작합니다. 기본값 0.08px은 6배 확대해도 원본과 구분되지 않는 수준입니다.
+- 비용은 대부분 그리기 명령 수에서 나옵니다. 640×760 기준 SVG는 0.5~1.6MB, gzip으로 0.1~0.4MB입니다. `npm run size`로 스타일별 크기를, `npm run bench`로 스타일·구도별 생성 시간, SVG 시간, 요소 수를 볼 수 있습니다.
+- **같은 문양을 여러 곳에 쓰면 캐시하세요.** `floraCache()`는 같은 seed·옵션이면 이미 만든 `Art`를 돌려줍니다(최근 것 32개, `max`로 조절). 키 순서는 상관없고, 함수가 든 옵션(직접 만든 `kit`, `material`, `region`)은 캐시하지 않고 매번 만듭니다. 돌려받은 `Art`는 여럿이 함께 쓰므로 `scene`을 고치지 마세요. `Art` 하나도 마지막 `toSVG`·`toDataURL` 결과를 기억하므로, 캐시에 든 문양마다 SVG 문자열 하나(640×760 기준 0.5~1.6MB)가 메모리에 남습니다. 큰 문양을 많이 담을 때는 `max`를 작게 잡으세요.
+  ```ts
+  import { floraCache } from '@labica/flora';
+  const grow = floraCache({ max: 64 });
+  img.src = grow({ width: 88, height: 88, seed: path, style: 'delft' }).toDataURL();
+  ```
+- **썸네일은 `lod`로.** 큰 문양을 작게 보여 줄 때 `art.toSVG({ lod: 0.25 })`처럼 화면 크기 비율을 주면, 모양과 viewBox는 그대로 두고 표시 크기만 줄입니다. 그 크기에서 안 보이는 것만 뺍니다: 화면 기준 0.08px 안의 점과 0.75px보다 작은 조각. 640px 문양을 160px로 보일 때 SVG가 꽃 스타일은 14~36% 줄고(붓터치 `impasto`는 줄일 것이 없어 그대로), 원본을 줄여 보인 것과 거의 같습니다. 나란히 놓고 보면 `sketch`의 아주 가는 잔선 몇 개가 옅어지는 정도입니다. `lod`는 SVG 출력에만 적용되며 생성 시간이나 `draw()`(Canvas)에는 영향이 없습니다. `tolerance`, `precision`, `minSize`를 직접 주면 그 값이 이깁니다. 파일을 더 줄여야 하면 `precision: 0`을 함께 주세요(gzip 기준 약 절반 더 줄지만 가는 선이 굵어 보입니다). 작은 크기로 새로 키우면(`flora({ width: 160 })`) 배치 자체가 달라지지만, `lod`는 큰 그림과 같은 문양입니다.
+- 개별 경량화 옵션: `minSize: 1.5`(1.5px보다 작은 점·잎 생략, 화질 차이 거의 없음), `precision: 0`(좌표를 정수 px로, gzip 기준 약 40% 감소, 가는 선이 굵어 보임), `tolerance: 0.2`(점 간소화, 작은 차이가 보이기 시작). 기본값은 모두 원본 그대로이며, 기본 0.08px은 6배 확대해도 원본과 구분되지 않는 수준입니다.
+- **웹 워커**: `flora()`와 `toSVG()`는 DOM을 쓰지 않습니다(`@labica/flora/element`만 DOM용). 워커에서 만들고 `art.scene`(일반 데이터)이나 SVG 문자열을 `postMessage`로 넘기세요. 메인 스레드는 `import { drawScene } from '@labica/flora'`만 쓰면 번들이 1KB 안쪽(gzip)으로 줄어듭니다.
 - 큰 문양은 SVG보다 `art.draw()`가 낫습니다. 결과를 비트맵으로 캐시해 두세요.
 - `detail`을 낮추면 명령 수가 줄어듭니다. 작은 크기에서는 자동으로 낮아집니다.
 

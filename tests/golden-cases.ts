@@ -42,6 +42,11 @@ function cases(): Record<string, FloraOptions> {
   out['identity'] = { width: 64, height: 64, composition: 'emblem', ...identity('docs/a.md', 'docs') };
   out['low detail'] = { width: 300, height: 300, seed: 8, detail: 0.1 };
   out['dense'] = { width: 300, height: 300, seed: 9, density: 1.5, sway: 0.2 };
+  // The free-space field across wrapped seams and around keep-out boxes, under every generator.
+  for (const generator of ['flow', 'band'] as const)
+    for (const composition of ['tile', 'band'] as const)
+      out[`${generator} ${composition}`] = { width: 360, height: 260, seed: 11, generator, composition, ground: 0.25, exclude: [{ x: 120, y: 80, width: 120, height: 90 }] };
+  out['grow tile exclude'] = { width: 360, height: 260, seed: 11, composition: 'tile', exclude: [{ x: 120, y: 80, width: 120, height: 90 }] };
   return out;
 }
 

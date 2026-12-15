@@ -1,5 +1,7 @@
 export { GENERATOR_NAMES, KIT_NAMES, flora } from './flora.ts';
 export type { Art, FloraOptions, GeneratorName, KitName, Stats } from './flora.ts';
+export { floraCache, optionsKey } from './cache.ts';
+export type { FloraCache } from './cache.ts';
 export { botanyKit, stemPart } from './grow/kit.ts';
 export type { FillerBuilder, Hero, HeroChoice, Kit, KitContext, SideBuilder } from './grow/kit.ts';
 export { travelKit } from './kits/travel.ts';

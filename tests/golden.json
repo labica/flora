@@ -174,5 +174,15 @@
  "low detail": "46ddb8d9980866dd",
  "low detail @frame": "ae1f86bbcf4041f8",
  "dense": "507a725c1a6aad2f",
- "dense @frame": "9c24d674c9ea10f6"
+ "dense @frame": "9c24d674c9ea10f6",
+ "flow tile": "12873f72fe891d37",
+ "flow tile @frame": "f4c2fcf3689f287f",
+ "flow band": "eb70230be02321c5",
+ "flow band @frame": "bb63bed424eb1c82",
+ "band tile": "847bac2675d7303d",
+ "band tile @frame": "6ef84e1f3c9cf913",
+ "band band": "3a0609e27cd31a55",
+ "band band @frame": "fde8016ef37b8cf8",
+ "grow tile exclude": "7b9d862a35c708b0",
+ "grow tile exclude @frame": "45698d93a9f0a719"
 }
