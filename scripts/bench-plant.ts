@@ -20,7 +20,18 @@ const style = arg('style', 'delft') as StyleName;
 const withExclude = !process.argv.includes('--no-exclude');
 
 const { plant, exclude } = mindMap(N, W, H);
-const o: FloraOptions = { width: W, height: H, seed: 'mindmap', style, plant, exclude: withExclude ? exclude : undefined, surface: 'transparent' };
+// --unit N passes bloomSize, density 0.7 and padding 2, as MilkMind's floraGarden.worker does.
+const unit = arg('unit') ? Number(arg('unit')) : undefined;
+const o: FloraOptions = {
+  width: W,
+  height: H,
+  seed: 'mindmap',
+  style,
+  plant,
+  exclude: withExclude ? exclude : undefined,
+  surface: 'transparent',
+  ...(unit ? { bloomSize: unit, density: 0.7, padding: 2 } : {}),
+};
 
 const gradient = { addColorStop: (): void => {} };
 const noop = (): typeof gradient => gradient;

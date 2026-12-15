@@ -624,7 +624,7 @@ class Grower {
 
   /** Scattered layouts have no stems: every point counts as reachable. */
   openField(): void {
-    this.field.reach.fill(0);
+    this.field.openReach();
   }
 }
 

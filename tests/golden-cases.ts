@@ -56,6 +56,8 @@ function cases(): Record<string, FloraOptions> {
   const map = mindMap(40, 900, 640);
   out['mind map'] = { width: 900, height: 640, seed: 'mindmap', plant: map.plant, exclude: map.exclude };
   out['mind map sketch'] = { width: 900, height: 640, seed: 'mindmap', style: 'sketch', plant: map.plant, exclude: map.exclude };
+  // As MilkMind's garden worker asks: small blooms, so fillers fail often and the exclude list grows.
+  out['mind map small blooms'] = { width: 900, height: 640, seed: 'mindmap', style: 'delft', surface: 'transparent', plant: map.plant, exclude: map.exclude, padding: 2, bloomSize: 18, density: 0.7 };
   return out;
 }
 

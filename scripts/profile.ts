@@ -10,7 +10,7 @@ import { mindMap } from './mindmap.ts';
 const given = JSON.parse(process.argv[2] ?? '{}') as Partial<FloraOptions> & { mindmap?: number };
 const o = { width: 640, height: 760, seed: 7, ...given } as FloraOptions;
 // {"mindmap": 80, "width": 2400, "height": 1600, "style": "sketch"}: the mind-map load of bench-plant.
-if (given.mindmap) Object.assign(o, mindMap(given.mindmap, o.width, o.height), { seed: 'mindmap', surface: 'transparent' });
+if (given.mindmap) Object.assign(o, mindMap(given.mindmap, o.width, o.height), { seed: 'mindmap', surface: 'transparent' }, given.bloomSize ? { density: 0.7, padding: 2 } : {});
 const what = process.argv[3] ?? 'both';
 flora(o).toSVG();
 const session = new Session();
